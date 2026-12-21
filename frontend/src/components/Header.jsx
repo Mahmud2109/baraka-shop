@@ -1,0 +1,612 @@
+import { useMemo, useState } from 'react';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import {
+  AppBar,
+  Avatar,
+  Badge,
+  Box,
+  Button,
+  Container,
+  Divider,
+  Drawer,
+  IconButton,
+  InputBase,
+  List,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  Menu,
+  MenuItem,
+  Paper,
+  Popover,
+  Stack,
+  Toolbar,
+  Tooltip,
+  Typography,
+} from '@mui/material';
+import MenuIcon from '@mui/icons-material/Menu';
+import SearchIcon from '@mui/icons-material/Search';
+import GridViewIcon from '@mui/icons-material/GridView';
+import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
+import LightModeOutlinedIcon from '@mui/icons-material/LightModeOutlined';
+import DarkModeOutlinedIcon from '@mui/icons-material/DarkModeOutlined';
+import SettingsBrightnessOutlinedIcon from '@mui/icons-material/SettingsBrightnessOutlined';
+import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
+import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
+import ShoppingBagOutlinedIcon from '@mui/icons-material/ShoppingBagOutlined';
+import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
+import CompareArrowsIcon from '@mui/icons-material/CompareArrows';
+import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
+import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined';
+import LogoutIcon from '@mui/icons-material/Logout';
+import CloseIcon from '@mui/icons-material/Close';
+import { useStore } from '../context/StoreContext';
+import { CATEGORIES, fmtPrice } from '../i18n/translations';
+import { THEME_ACCENTS } from '../theme/theme';
+import BarakaLogo from './Logo';
+
+export function Header() {
+  const navigate = useNavigate();
+  const {
+    products,
+    user,
+    cart,
+    wishlist,
+    compareIds,
+    city,
+    setCityOpen,
+    lang,
+    setLang,
+    themeMode,
+    setThemeMode,
+    accent,
+    setAccent,
+    t,
+    getCatLabel,
+    setAuthOpen,
+    logout,
+  } = useStore();
+
+  const [query, setQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [catAnchor, setCatAnchor] = useState(null);
+  const [activeCat, setActiveCat] = useState('Электроника');
+  const [themeAnchor, setThemeAnchor] = useState(null);
+  const [langAnchor, setLangAnchor] = useState(null);
+  const [userAnchor, setUserAnchor] = useState(null);
+
+  const cartCount = useMemo(() => cart.reduce((sum, i) => sum + (i.qty || 0), 0), [cart]);
+
+  const suggestions = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return products
+      .filter((p) => `${p.title} ${p.cat} ${p.sub} ${p.brand}`.toLowerCase().includes(q))
+      .slice(0, 6);
+  }, [products, query]);
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    setSearchFocused(false);
+    setDrawerOpen(false);
+    navigate(query.trim() ? `/catalog?q=${encodeURIComponent(query.trim())}` : '/catalog');
+  };
+
+  const cycleTheme = () => {
+    const order = ['light', 'dark', 'system'];
+    const next = order[(order.indexOf(themeMode) + 1) % order.length];
+    setThemeMode(next);
+  };
+
+  const ThemeIcon =
+    themeMode === 'dark'
+      ? DarkModeOutlinedIcon
+      : themeMode === 'light'
+      ? LightModeOutlinedIcon
+      : SettingsBrightnessOutlinedIcon;
+
+  return (
+    <>
+      <AppBar
+        position="sticky"
+        color="inherit"
+        elevation={0}
+        sx={{
+          borderBottom: '1px solid',
+          borderColor: 'divider',
+          bgcolor: 'background.paper',
+          backdropFilter: 'blur(12px)',
+        }}
+      >
+        {/* Top Utility Strip (Desktop) */}
+        <Box
+          sx={{
+            display: { xs: 'none', md: 'block' },
+            borderBottom: '1px solid',
+            borderColor: 'divider',
+            py: 0.6,
+            fontSize: 12,
+          }}
+        >
+          <Container maxWidth="xl">
+            <Stack direction="row" alignItems="center" justifyContent="space-between">
+              <Stack direction="row" spacing={2} alignItems="center">
+                <Button
+                  size="small"
+                  color="inherit"
+                  startIcon={<LocationOnOutlinedIcon fontSize="small" />}
+                  onClick={() => setCityOpen(true)}
+                  sx={{ fontSize: 12, py: 0.25 }}
+                >
+                  {city}
+                </Button>
+                <Typography variant="caption" color="text.secondary">
+                  {t('delivery_1day') === 'delivery_1day' ? 'Бесплатная доставка в ПВЗ' : t('delivery_1day')}
+                </Typography>
+              </Stack>
+
+              <Stack direction="row" spacing={1.5} alignItems="center">
+                <Button
+                  size="small"
+                  color="inherit"
+                  component={RouterLink}
+                  to="/compare"
+                  startIcon={<CompareArrowsIcon fontSize="small" />}
+                  sx={{ fontSize: 12, py: 0.25 }}
+                >
+                  Сравнение {compareIds.length > 0 ? `(${compareIds.length})` : ''}
+                </Button>
+                <Button
+                  size="small"
+                  color="inherit"
+                  component={RouterLink}
+                  to="/seller-dash"
+                  startIcon={<StorefrontOutlinedIcon fontSize="small" />}
+                  sx={{ fontSize: 12, py: 0.25 }}
+                >
+                  Кабинет продавца
+                </Button>
+                {user?.role === 'admin' && (
+                  <Button
+                    size="small"
+                    color="primary"
+                    component={RouterLink}
+                    to="/admin"
+                    startIcon={<AdminPanelSettingsOutlinedIcon fontSize="small" />}
+                    sx={{ fontSize: 12, py: 0.25 }}
+                  >
+                    Админ-панель
+                  </Button>
+                )}
+              </Stack>
+            </Stack>
+          </Container>
+        </Box>
+
+        {/* Main Toolbar */}
+        <Container maxWidth="xl">
+          <Toolbar disableGutters sx={{ gap: { xs: 0.75, md: 2 }, minHeight: { xs: 60, md: 70 } }}>
+            {/* Mobile Burger Button */}
+            <IconButton
+              edge="start"
+              onClick={() => setDrawerOpen(true)}
+              sx={{ display: { xs: 'inline-flex', md: 'none' } }}
+              aria-label="menu"
+            >
+              <MenuIcon />
+            </IconButton>
+
+            {/* Logo */}
+            <Box
+              component={RouterLink}
+              to="/"
+              sx={{ textDecoration: 'none', color: 'inherit', display: 'flex', alignItems: 'center', mr: { xs: 'auto', md: 1 } }}
+            >
+              <BarakaLogo size={36} />
+            </Box>
+
+            {/* Desktop Catalog Button */}
+            <Button
+              variant="contained"
+              disableElevation
+              startIcon={<GridViewIcon />}
+              onClick={(e) => setCatAnchor(e.currentTarget)}
+              sx={{ display: { xs: 'none', md: 'inline-flex' }, px: 2.2, py: 1 }}
+            >
+              {t('catalog')}
+            </Button>
+
+            {/* Desktop Search */}
+            <Box
+              component="form"
+              onSubmit={handleSearchSubmit}
+              sx={{
+                display: { xs: 'none', md: 'flex' },
+                flex: 1,
+                position: 'relative',
+                alignItems: 'center',
+                bgcolor: 'action.hover',
+                borderRadius: 2.5,
+                px: 1.5,
+                py: 0.5,
+                border: '1.5px solid',
+                borderColor: searchFocused ? 'primary.main' : 'transparent',
+                transition: 'border-color 0.2s',
+              }}
+            >
+              <InputBase
+                fullWidth
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
+                placeholder={t('searchPlaceholder')}
+                sx={{ fontSize: 14 }}
+              />
+              <IconButton type="submit" size="small" color="primary">
+                <SearchIcon />
+              </IconButton>
+
+              {searchFocused && suggestions.length > 0 && (
+                <Paper
+                  elevation={8}
+                  sx={{
+                    position: 'absolute',
+                    top: '100%',
+                    left: 0,
+                    right: 0,
+                    mt: 1,
+                    zIndex: 1300,
+                    borderRadius: 2.5,
+                    overflow: 'hidden',
+                  }}
+                >
+                  <List dense disablePadding>
+                    {suggestions.map((p) => (
+                      <ListItemButton
+                        key={p.id}
+                        onMouseDown={() => {
+                          setSearchFocused(false);
+                          navigate(`/product/${p.id}`);
+                        }}
+                      >
+                        <Box
+                          component="img"
+                          src={p.img}
+                          alt={p.title}
+                          sx={{ width: 38, height: 38, borderRadius: 1.5, objectFit: 'cover', mr: 1.5 }}
+                        />
+                        <ListItemText
+                          primary={p.title}
+                          secondary={`${getCatLabel(p.cat)} · ${fmtPrice(p.price)}`}
+                          primaryTypographyProps={{ noWrap: true, fontWeight: 600, fontSize: 13 }}
+                          secondaryTypographyProps={{ fontSize: 12 }}
+                        />
+                      </ListItemButton>
+                    ))}
+                  </List>
+                </Paper>
+              )}
+            </Box>
+
+            {/* Mobile City + Theme + Lang (kept outside burger menu as requested) */}
+            <Stack direction="row" spacing={0.25} alignItems="center">
+              <Tooltip title={city}>
+                <IconButton
+                  size="small"
+                  onClick={() => setCityOpen(true)}
+                  sx={{ display: { xs: 'inline-flex', md: 'none' } }}
+                >
+                  <LocationOnOutlinedIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+
+              {/* Theme & Accent */}
+              <Tooltip title={`Theme: ${themeMode}`}>
+                <IconButton size="small" onClick={(e) => setThemeAnchor(e.currentTarget)}>
+                  <ThemeIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+
+              {/* Language */}
+              <Button
+                size="small"
+                color="inherit"
+                onClick={(e) => setLangAnchor(e.currentTarget)}
+                sx={{ minWidth: 36, px: 1, fontWeight: 700, fontSize: 12 }}
+              >
+                {lang}
+              </Button>
+            </Stack>
+
+            {/* Desktop Action Buttons */}
+            <Stack direction="row" spacing={0.5} alignItems="center" sx={{ display: { xs: 'none', md: 'flex' } }}>
+              <IconButton component={RouterLink} to="/wishlist" color="inherit">
+                <Badge badgeContent={wishlist.length} color="primary">
+                  <FavoriteBorderIcon />
+                </Badge>
+              </IconButton>
+
+              <IconButton component={RouterLink} to="/cart" color="inherit">
+                <Badge badgeContent={cartCount} color="primary">
+                  <ShoppingBagOutlinedIcon />
+                </Badge>
+              </IconButton>
+
+              {user ? (
+                <Button
+                  color="inherit"
+                  onClick={(e) => setUserAnchor(e.currentTarget)}
+                  startIcon={
+                    <Avatar sx={{ width: 28, height: 28, fontSize: 13, bgcolor: 'primary.main' }}>
+                      {(user.name || user.email || 'U')[0].toUpperCase()}
+                    </Avatar>
+                  }
+                  sx={{ ml: 0.5 }}
+                >
+                  {user.name || t('profile')}
+                </Button>
+              ) : (
+                <Button
+                  variant="outlined"
+                  startIcon={<PersonOutlineIcon />}
+                  onClick={() => setAuthOpen(true)}
+                  sx={{ ml: 0.5 }}
+                >
+                  {t('loginBtn')}
+                </Button>
+              )}
+            </Stack>
+          </Toolbar>
+        </Container>
+      </AppBar>
+
+      {/* Desktop Category Mega Popover */}
+      <Popover
+        open={Boolean(catAnchor)}
+        anchorEl={catAnchor}
+        onClose={() => setCatAnchor(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+        PaperProps={{ sx: { width: 580, maxWidth: '95vw', p: 2, mt: 1, borderRadius: 3 } }}
+      >
+        <Stack direction="row" spacing={2}>
+          <List dense sx={{ width: 220, borderRight: '1px solid', borderColor: 'divider', pr: 1 }}>
+            {CATEGORIES.map((c) => (
+              <ListItemButton
+                key={c.name}
+                selected={activeCat === c.name}
+                onMouseEnter={() => setActiveCat(c.name)}
+                onClick={() => {
+                  setCatAnchor(null);
+                  navigate(`/catalog?cat=${encodeURIComponent(c.name)}`);
+                }}
+                sx={{ borderRadius: 1.5 }}
+              >
+                <ListItemText primary={getCatLabel(c.name)} />
+              </ListItemButton>
+            ))}
+          </List>
+          <Box sx={{ flex: 1, pl: 1 }}>
+            <Typography variant="subtitle1" fontWeight={700} gutterBottom>
+              {getCatLabel(activeCat)}
+            </Typography>
+            <Stack direction="row" flexWrap="wrap" gap={1}>
+              {(CATEGORIES.find((c) => c.name === activeCat)?.subcats || []).map((sub) => (
+                <Button
+                  key={sub}
+                  size="small"
+                  variant="outlined"
+                  onClick={() => {
+                    setCatAnchor(null);
+                    navigate(`/catalog?cat=${encodeURIComponent(activeCat)}&sub=${encodeURIComponent(sub)}`);
+                  }}
+                >
+                  {sub}
+                </Button>
+              ))}
+            </Stack>
+          </Box>
+        </Stack>
+      </Popover>
+
+      {/* Theme & Accent Popover */}
+      <Popover
+        open={Boolean(themeAnchor)}
+        anchorEl={themeAnchor}
+        onClose={() => setThemeAnchor(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        PaperProps={{ sx: { p: 2, width: 250, borderRadius: 3 } }}
+      >
+        <Typography variant="caption" fontWeight={700} color="text.secondary" display="block" mb={1}>
+          THEME MODE
+        </Typography>
+        <Stack direction="row" spacing={0.75} mb={2}>
+          {[
+            { id: 'light', label: 'Light' },
+            { id: 'dark', label: 'Dark' },
+            { id: 'system', label: 'System' },
+          ].map((m) => (
+            <Button
+              key={m.id}
+              size="small"
+              fullWidth
+              variant={themeMode === m.id ? 'contained' : 'outlined'}
+              onClick={() => setThemeMode(m.id)}
+            >
+              {m.label}
+            </Button>
+          ))}
+        </Stack>
+
+        <Stack direction="row" alignItems="center" spacing={0.75} mb={1}>
+          <PaletteOutlinedIcon fontSize="small" color="action" />
+          <Typography variant="caption" fontWeight={700} color="text.secondary">
+            PRIMARY COLOR
+          </Typography>
+        </Stack>
+        <Stack direction="row" spacing={1} flexWrap="wrap">
+          {Object.entries(THEME_ACCENTS).map(([key, val]) => (
+            <Tooltip key={key} title={val.label}>
+              <Box
+                onClick={() => setAccent(key)}
+                sx={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: '50%',
+                  bgcolor: val.main,
+                  cursor: 'pointer',
+                  border: accent === key ? '3px solid' : '2px solid transparent',
+                  borderColor: accent === key ? 'text.primary' : 'transparent',
+                }}
+              />
+            </Tooltip>
+          ))}
+        </Stack>
+      </Popover>
+
+      {/* Language Menu */}
+      <Menu anchorEl={langAnchor} open={Boolean(langAnchor)} onClose={() => setLangAnchor(null)}>
+        {['RU', 'UZ', 'EN'].map((code) => (
+          <MenuItem
+            key={code}
+            selected={lang === code}
+            onClick={() => {
+              setLang(code);
+              setLangAnchor(null);
+            }}
+          >
+            {code === 'RU' ? 'Русский (RU)' : code === 'UZ' ? "O'zbekcha (UZ)" : 'English (EN)'}
+          </MenuItem>
+        ))}
+      </Menu>
+
+      {/* User Account Menu */}
+      <Menu anchorEl={userAnchor} open={Boolean(userAnchor)} onClose={() => setUserAnchor(null)}>
+        <MenuItem
+          onClick={() => {
+            setUserAnchor(null);
+            navigate('/profile');
+          }}
+        >
+          <ListItemIcon><PersonOutlineIcon fontSize="small" /></ListItemIcon>
+          {t('profile')}
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setUserAnchor(null);
+            navigate('/seller-dash');
+          }}
+        >
+          <ListItemIcon><StorefrontOutlinedIcon fontSize="small" /></ListItemIcon>
+          Кабинет продавца
+        </MenuItem>
+        {user?.role === 'admin' && (
+          <MenuItem
+            onClick={() => {
+              setUserAnchor(null);
+              navigate('/admin');
+            }}
+          >
+            <ListItemIcon><AdminPanelSettingsOutlinedIcon fontSize="small" /></ListItemIcon>
+            Админ-панель
+          </MenuItem>
+        )}
+        <Divider />
+        <MenuItem
+          onClick={() => {
+            setUserAnchor(null);
+            logout();
+          }}
+        >
+          <ListItemIcon><LogoutIcon fontSize="small" /></ListItemIcon>
+          Выйти
+        </MenuItem>
+      </Menu>
+
+      {/* Mobile Burger Drawer (Search, Catalog, Actions) */}
+      <Drawer anchor="left" open={drawerOpen} onClose={() => setDrawerOpen(false)} PaperProps={{ sx: { width: 310, p: 2 } }}>
+        <Stack direction="row" alignItems="center" justifyContent="space-between" mb={2}>
+          <BarakaLogo size={32} />
+          <IconButton onClick={() => setDrawerOpen(false)}>
+            <CloseIcon />
+          </IconButton>
+        </Stack>
+
+        <Box
+          component="form"
+          onSubmit={handleSearchSubmit}
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            bgcolor: 'action.hover',
+            borderRadius: 2,
+            px: 1.5,
+            py: 0.5,
+            mb: 2,
+          }}
+        >
+          <InputBase
+            fullWidth
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('searchPlaceholder')}
+            sx={{ fontSize: 14 }}
+          />
+          <IconButton type="submit" size="small" color="primary">
+            <SearchIcon />
+          </IconButton>
+        </Box>
+
+        <List dense>
+          <ListItemButton
+            onClick={() => {
+              setDrawerOpen(false);
+              if (user) navigate('/profile');
+              else setAuthOpen(true);
+            }}
+          >
+            <ListItemIcon><PersonOutlineIcon /></ListItemIcon>
+            <ListItemText primary={user ? user.name || t('profile') : t('loginBtn')} />
+          </ListItemButton>
+          <ListItemButton onClick={() => { setDrawerOpen(false); navigate('/compare'); }}>
+            <ListItemIcon><CompareArrowsIcon /></ListItemIcon>
+            <ListItemText primary={`Сравнение (${compareIds.length})`} />
+          </ListItemButton>
+          <ListItemButton onClick={() => { setDrawerOpen(false); navigate('/seller-dash'); }}>
+            <ListItemIcon><StorefrontOutlinedIcon /></ListItemIcon>
+            <ListItemText primary="Кабинет продавца" />
+          </ListItemButton>
+          {user?.role === 'admin' && (
+            <ListItemButton onClick={() => { setDrawerOpen(false); navigate('/admin'); }}>
+              <ListItemIcon><AdminPanelSettingsOutlinedIcon /></ListItemIcon>
+              <ListItemText primary="Админ-панель" />
+            </ListItemButton>
+          )}
+          <ListItemButton onClick={cycleTheme}>
+            <ListItemIcon><ThemeIcon /></ListItemIcon>
+            <ListItemText primary={`Theme: ${themeMode}`} />
+          </ListItemButton>
+        </List>
+
+        <Divider sx={{ my: 1.5 }} />
+        <Typography variant="caption" fontWeight={700} color="text.secondary" px={1}>
+          {t('catalog')}
+        </Typography>
+        <List dense>
+          {CATEGORIES.map((c) => (
+            <ListItemButton
+              key={c.name}
+              onClick={() => {
+                setDrawerOpen(false);
+                navigate(`/catalog?cat=${encodeURIComponent(c.name)}`);
+              }}
+            >
+              <ListItemText primary={getCatLabel(c.name)} />
+            </ListItemButton>
+          ))}
+        </List>
+      </Drawer>
+    </>
+  );
+}

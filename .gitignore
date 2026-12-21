@@ -1,4 +1,18 @@
-data/
-uploads/
-*.log
-*.tmp
+# Python / Django
+backend/venv/
+backend/db.sqlite3
+backend/media/
+**/__pycache__/
+*.pyc
+*.pyo
+.env
+
+# Node / React / Vite
+frontend/node_modules/
+frontend/dist/
+.vite/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
