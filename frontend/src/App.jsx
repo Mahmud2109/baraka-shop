@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
-import { Alert, Box, CssBaseline, Snackbar, ThemeProvider } from '@mui/material';
+import { Component, useEffect, useMemo } from 'react';
+import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Alert, Box, Button, Container, CssBaseline, Snackbar, ThemeProvider, Typography } from '@mui/material';
 import { StoreProvider, useStore } from './context/StoreContext';
-import { buildBarakaTheme } from './theme/theme';
+import { buildZilqaTheme } from './theme/theme';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { BottomNav } from './components/BottomNav';
@@ -20,28 +20,90 @@ import { WishlistPage } from './pages/WishlistPage';
 import { ComparePage } from './pages/ComparePage';
 import { AdminPage } from './pages/AdminPage';
 
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [pathname]);
+  return null;
+}
+
+class ErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <Container maxWidth="sm" sx={{ py: 10, textAlign: 'center' }}>
+          <Typography variant="h5" fontWeight={800} mb={1.5}>
+            Что-то пошло не так
+          </Typography>
+          <Typography color="text.secondary" mb={3}>
+            Попробуйте обновить страницу или вернуться на главную.
+          </Typography>
+          <Button variant="contained" onClick={() => { this.setState({ hasError: false }); window.location.href = '/'; }}>
+            На главную
+          </Button>
+        </Container>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function NotFoundPage() {
+  const navigate = useNavigate();
+  return (
+    <Container maxWidth="sm" sx={{ py: 10, textAlign: 'center' }}>
+      <Typography variant="h2" fontWeight={800} color="primary.main" mb={1}>
+        404
+      </Typography>
+      <Typography variant="h6" fontWeight={700} mb={1}>
+        Страница не найдена
+      </Typography>
+      <Typography color="text.secondary" mb={3}>
+        Возможно, ссылка устарела или товар был удалён.
+      </Typography>
+      <Button variant="contained" onClick={() => navigate('/')}>
+        На главную
+      </Button>
+    </Container>
+  );
+}
+
 function AppShell() {
   const { isDark, accent, toast, setToast } = useStore();
-  const theme = useMemo(() => buildBarakaTheme(isDark, accent), [isDark, accent]);
+  const theme = useMemo(() => buildZilqaTheme(isDark, accent), [isDark, accent]);
 
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
+      <ScrollToTop />
       <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
         <Header />
         <Box component="main" sx={{ flex: 1 }}>
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/catalog" element={<CatalogPage />} />
-            <Route path="/product/:id" element={<ProductPage />} />
-            <Route path="/cart" element={<CartPage />} />
-            <Route path="/profile" element={<ProfilePage />} />
-            <Route path="/seller/:id" element={<SellerPage />} />
-            <Route path="/seller-dash" element={<SellerDashPage />} />
-            <Route path="/wishlist" element={<WishlistPage />} />
-            <Route path="/compare" element={<ComparePage />} />
-            <Route path="/admin" element={<AdminPage />} />
-          </Routes>
+          <ErrorBoundary>
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/catalog" element={<CatalogPage />} />
+              <Route path="/product/:id" element={<ProductPage />} />
+              <Route path="/cart" element={<CartPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/seller/:id" element={<SellerPage />} />
+              <Route path="/seller-dash" element={<SellerDashPage />} />
+              <Route path="/wishlist" element={<WishlistPage />} />
+              <Route path="/compare" element={<ComparePage />} />
+              <Route path="/admin" element={<AdminPage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </ErrorBoundary>
         </Box>
         <Footer />
         <BottomNav />
@@ -55,12 +117,13 @@ function AppShell() {
           autoHideDuration={2800}
           onClose={() => setToast((prev) => ({ ...prev, open: false }))}
           anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          sx={{ bottom: { xs: 76, md: 24 } }}
         >
           <Alert
             onClose={() => setToast((prev) => ({ ...prev, open: false }))}
             severity={toast.severity || 'success'}
             variant="filled"
-            sx={{ borderRadius: 2.5 }}
+            sx={{ borderRadius: '8px' }}
           >
             {toast.message}
           </Alert>

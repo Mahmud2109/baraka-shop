@@ -19,25 +19,29 @@ import ProductCard from '../components/ProductCard';
 
 export function SellerPage() {
   const { id } = useParams();
-  const { sellers, setSellers, products, showToast } = useStore();
+  const { sellers, setSellers, products, user, setUser, setAuthOpen, showToast } = useStore();
   const [query, setQuery] = useState('');
 
   const seller = useMemo(() => sellers.find((s) => s.id === id), [sellers, id]);
+  const isSubscribed = Boolean(user?.subscriptions?.includes(id));
+
   const sellerProducts = useMemo(() => {
     const ql = query.trim().toLowerCase();
     return products.filter(
-      (p) => p.sellerId === id && (!ql || p.title.toLowerCase().includes(ql))
+      (p) => p.sellerId === id && (!ql || `${p.name} ${p.cat} ${p.subcat}`.toLowerCase().includes(ql))
     );
   }, [products, id, query]);
 
   const handleSubscribe = async () => {
+    if (!user) return setAuthOpen(true);
     if (!seller) return;
     try {
-      const res = await apiRequest(`/api/sellers/${seller.id}/subscribe`, { method: 'POST' });
+      const res = await apiRequest(`/api/sellers/${encodeURIComponent(seller.id)}/subscribe`, { method: 'POST' });
       setSellers((prev) =>
-        prev.map((s) => (s.id === seller.id ? { ...s, followers: res.followers } : s))
+        prev.map((s) => (s.id === seller.id ? { ...s, subs: res.subsCount } : s))
       );
-      showToast('Вы подписались на магазин');
+      setUser((prev) => (prev ? { ...prev, subscriptions: res.subscriptions } : prev));
+      showToast(res.subscribed ? 'Вы подписались на магазин' : 'Подписка отменена', res.subscribed ? 'success' : 'info');
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -58,33 +62,42 @@ export function SellerPage() {
         sx={{
           p: { xs: 2.5, md: 4 },
           mb: 3,
-          borderRadius: 4,
-          border: '1px solid',
-          borderColor: 'divider',
+          borderRadius: '14px',
+          color: '#fff',
+          background: seller.banner || 'linear-gradient(135deg,#121316,#6D28D9)',
         }}
       >
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2.5} alignItems={{ sm: 'center' }} justifyContent="space-between">
           <Stack direction="row" spacing={2} alignItems="center">
-            <Avatar sx={{ width: 64, height: 64, bgcolor: 'primary.main', fontSize: 28 }}>
-              <StorefrontIcon fontSize="large" />
+            <Avatar sx={{ width: 64, height: 64, bgcolor: 'rgba(255,255,255,0.2)', color: '#fff', fontSize: 22, fontWeight: 700 }}>
+              {seller.logo || <StorefrontIcon fontSize="large" />}
             </Avatar>
             <Box>
               <Typography variant="h5" fontWeight={800}>
                 {seller.name}
               </Typography>
-              <Typography variant="body2" color="text.secondary" mt={0.5}>
+              <Typography variant="body2" sx={{ opacity: 0.9 }} mt={0.5}>
                 {seller.desc}
               </Typography>
-              <Stack direction="row" spacing={1} mt={1}>
-                <Chip size="small" label={`★ ${seller.rating}`} color="warning" variant="outlined" />
-                <Chip size="small" label={`Заказов: ${seller.ordersCount}`} variant="outlined" />
-                <Chip size="small" label={`Подписчиков: ${seller.followers}`} variant="outlined" />
+              <Stack direction="row" spacing={1} mt={1} flexWrap="wrap" gap={0.5}>
+                <Chip size="small" label={`★ ${seller.rating}`} sx={{ bgcolor: 'rgba(255,255,255,0.2)', color: '#fff' }} />
+                <Chip size="small" label={`Заказов: ${seller.orders}`} sx={{ bgcolor: 'rgba(255,255,255,0.2)', color: '#fff' }} />
+                <Chip size="small" label={`Подписчиков: ${seller.subs}`} sx={{ bgcolor: 'rgba(255,255,255,0.2)', color: '#fff' }} />
               </Stack>
             </Box>
           </Stack>
 
-          <Button variant="contained" onClick={handleSubscribe}>
-            Подписаться на магазин
+          <Button
+            variant={isSubscribed ? 'outlined' : 'contained'}
+            onClick={handleSubscribe}
+            sx={{
+              bgcolor: isSubscribed ? 'transparent' : '#fff',
+              color: isSubscribed ? '#fff' : '#121316',
+              borderColor: 'rgba(255,255,255,0.6)',
+              '&:hover': { bgcolor: isSubscribed ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.9)' },
+            }}
+          >
+            {isSubscribed ? 'Вы подписаны' : 'Подписаться'}
           </Button>
         </Stack>
       </Paper>
@@ -102,13 +115,17 @@ export function SellerPage() {
         />
       </Stack>
 
-      <Grid container spacing={2}>
-        {sellerProducts.map((p) => (
-          <Grid item xs={6} sm={4} md={3} lg={2.4} key={p.id}>
-            <ProductCard product={p} />
-          </Grid>
-        ))}
-      </Grid>
+      {sellerProducts.length === 0 ? (
+        <Typography color="text.secondary">Товары не найдены.</Typography>
+      ) : (
+        <Grid container spacing={2}>
+          {sellerProducts.map((p) => (
+            <Grid item xs={6} sm={4} md={3} lg={2.4} key={p.id}>
+              <ProductCard product={p} />
+            </Grid>
+          ))}
+        </Grid>
+      )}
     </Container>
   );
 }

@@ -16,6 +16,19 @@ export const CITIES_PVZ = {
   'Ургенч': ['Ургенч — Центр (ул. Ал-Хорезми, 12)'],
 };
 
+export const ORDER_STATUS_META = {
+  processing: { label: 'В обработке', color: 'warning' },
+  shipping: { label: 'В пути', color: 'info' },
+  delivered: { label: 'Доставлен', color: 'success' },
+  cancelled: { label: 'Отменён', color: 'error' },
+};
+
+export const PAYMENT_METHOD_LABELS = {
+  card: 'Uzcard / Humo',
+  cash: 'Наличными',
+  installment: 'Рассрочка',
+};
+
 export const I18N = {
   RU: {
     searchPlaceholder: 'Искать товары и категории',
@@ -26,8 +39,14 @@ export const I18N = {
     cart: 'Корзина',
     wishlist: 'Избранное',
     profile: 'Профиль',
+    compare: 'Сравнение',
+    sellerDash: 'Кабинет продавца',
+    adminPanel: 'Админ-панель',
+    logout: 'Выйти',
+    deliveryFree: 'Бесплатная доставка в ПВЗ за 1 день',
     addToCart: 'В корзину',
     inCart: 'В корзине',
+    outOfStock: 'Нет в наличии',
     pcs: 'шт.',
     fromPerMo: 'от',
     perMo: '/ мес',
@@ -37,14 +56,14 @@ export const I18N = {
     dealEnds: 'До конца акции',
     seeAll: 'Смотреть все →',
     popularTitle: 'Популярные предложения',
-    allProducts: 'Все товары →',
+    allProducts: 'Все товары',
     checkout: 'Оформить заказ',
     emptyCart: 'Корзина пуста',
     goCatalog: 'Перейти в каталог',
     recentTitle: 'Вы недавно смотрели',
     promoTitle: 'Подборка недели: скидки до -20%',
     promoSub: 'Бытовая техника, наушники и текстиль в наличии на складе в Ташкенте с доставкой в ПВЗ.',
-    promoBtn: 'Смотреть подборку →',
+    promoBtn: 'Смотреть подборку',
     back: 'Назад',
   },
   UZ: {
@@ -56,8 +75,14 @@ export const I18N = {
     cart: 'Savat',
     wishlist: 'Saralangan',
     profile: 'Profil',
+    compare: 'Taqqoslash',
+    sellerDash: 'Sotuvchi kabineti',
+    adminPanel: 'Admin panel',
+    logout: 'Chiqish',
+    deliveryFree: 'Topshirish punktiga 1 kunda bepul yetkazish',
     addToCart: 'Savatga',
     inCart: 'Savatda',
+    outOfStock: 'Sotuvda yo‘q',
     pcs: 'dona',
     fromPerMo: '',
     perMo: '/ oyiga',
@@ -67,14 +92,14 @@ export const I18N = {
     dealEnds: 'Aksiya tugashigacha',
     seeAll: 'Barchasini ko‘rish →',
     popularTitle: 'Ommabop takliflar',
-    allProducts: 'Barcha mahsulotlar →',
+    allProducts: 'Barcha mahsulotlar',
     checkout: 'Buyurtma berish',
     emptyCart: "Savat bo'sh",
     goCatalog: "Katalogga o'tish",
     recentTitle: "Yaqinda ko'rilganlar",
     promoTitle: 'Hafta tanlovi: -20% gacha chegirma',
     promoSub: 'Maishiy texnika, quloqchinlar va uy to‘qimachiligi Toshkent omboridan 1 kunda yetkaziladi.',
-    promoBtn: "Tanlovni ko'rish →",
+    promoBtn: "Tanlovni ko'rish",
     back: 'Orqaga',
   },
   EN: {
@@ -86,8 +111,14 @@ export const I18N = {
     cart: 'Cart',
     wishlist: 'Saved',
     profile: 'Profile',
+    compare: 'Compare',
+    sellerDash: 'Seller Studio',
+    adminPanel: 'Admin Panel',
+    logout: 'Sign out',
+    deliveryFree: 'Free next-day pickup delivery',
     addToCart: 'Add to cart',
     inCart: 'In cart',
+    outOfStock: 'Out of stock',
     pcs: 'pcs',
     fromPerMo: 'from',
     perMo: '/ mo',
@@ -97,14 +128,14 @@ export const I18N = {
     dealEnds: 'Ends in',
     seeAll: 'View all →',
     popularTitle: 'Popular picks',
-    allProducts: 'All products →',
+    allProducts: 'All products',
     checkout: 'Checkout',
     emptyCart: 'Your cart is empty',
     goCatalog: 'Browse catalog',
     recentTitle: 'Recently viewed',
     promoTitle: 'Weekly picks: up to -20% off',
     promoSub: 'Home appliances, headphones and textiles in stock in Tashkent with next-day pickup delivery.',
-    promoBtn: 'Explore deals →',
+    promoBtn: 'Explore deals',
     back: 'Back',
   },
 };
@@ -119,4 +150,19 @@ export function catLabel(name, lang) {
 
 export function fmtPrice(n) {
   return `${Number(n || 0).toLocaleString('ru-RU')} сум`;
+}
+
+export function fmtDate(iso) {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleString('ru-RU', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return iso;
+  }
 }

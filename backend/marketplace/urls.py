@@ -7,6 +7,7 @@ urlpatterns = [
     path('products/<str:prod_id>', views.product_detail_view),
     path('sellers', views.sellers_view),
     path('sellers/<str:seller_id>/subscribe', views.seller_subscribe_view),
+    path('seller/me', views.seller_me_view),
     path('promos', views.promos_view),
     path('auth/register', views.register_view),
     path('auth/login', views.login_view),

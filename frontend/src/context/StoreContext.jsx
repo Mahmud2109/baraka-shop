@@ -1,37 +1,56 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { apiRequest } from '../api/client';
 import { CITIES_PVZ, I18N, catLabel } from '../i18n/translations';
 
 const StoreContext = createContext(null);
 
+function readJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export function StoreProvider({ children }) {
   const [products, setProducts] = useState([]);
   const [sellers, setSellers] = useState([]);
   const [promos, setPromos] = useState({});
+  const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
   const [orders, setOrders] = useState([]);
   const [cart, setCart] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('baraka_cart') || '[]').map((i) => ({ ...i, checked: true })); } catch { return []; }
+    const saved = readJson('zilqa_cart', []);
+    return Array.isArray(saved) ? saved.map((i) => ({ ...i, checked: i.checked !== false })) : [];
   });
   const [wishlist, setWishlist] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('baraka_wl') || '[]'); } catch { return []; }
+    const saved = readJson('zilqa_wl', []);
+    return Array.isArray(saved) ? saved : [];
   });
   const [compareIds, setCompareIds] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('baraka_cmp') || '[]'); } catch { return []; }
+    const saved = readJson('zilqa_cmp', []);
+    return Array.isArray(saved) ? saved : [];
   });
   const [recentIds, setRecentIds] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('baraka_recent') || '[]'); } catch { return []; }
+    const saved = readJson('zilqa_recent', []);
+    return Array.isArray(saved) ? saved : [];
   });
-  const [city, setCityState] = useState(() => localStorage.getItem('baraka_city') || 'Ташкент');
-  const [lang, setLangState] = useState(() => localStorage.getItem('baraka_lang') || 'RU');
-  const [themeMode, setThemeModeState] = useState(() => localStorage.getItem('baraka_theme') || 'system');
-  const [accent, setAccentState] = useState(() => localStorage.getItem('baraka_accent') || 'violet');
+  const [city, setCityState] = useState(() => localStorage.getItem('zilqa_city') || 'Ташкент');
+  const [lang, setLangState] = useState(() => localStorage.getItem('zilqa_lang') || 'RU');
+  const [themeMode, setThemeModeState] = useState(() => localStorage.getItem('zilqa_theme') || 'light');
+  const [accent, setAccentState] = useState(() => localStorage.getItem('zilqa_accent_v3') || 'cobalt');
   const [systemDark, setSystemDark] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches || false);
 
   const [authOpen, setAuthOpen] = useState(false);
   const [cityOpen, setCityOpen] = useState(false);
   const [qrOrder, setQrOrder] = useState(null);
   const [toast, setToast] = useState({ open: false, message: '', severity: 'success' });
+
+  const productsRef = useRef(products);
+  useEffect(() => {
+    productsRef.current = products;
+  }, [products]);
 
   const showToast = useCallback((message, severity = 'success') => {
     setToast({ open: true, message, severity });
@@ -63,66 +82,144 @@ export function StoreProvider({ children }) {
       (prRes.items || []).forEach((pr) => { pMap[pr.code] = pr; });
       setPromos(pMap);
     } catch {
-      // Backend offline fallback handled silently
+      showToast('Не удалось подключиться к серверу API', 'error');
     }
 
-    if (localStorage.getItem('baraka_token')) {
+    if (localStorage.getItem('zilqa_token')) {
       try {
         const me = await apiRequest('/api/auth/me');
-        setUser(me.user);
-        if (me.user?.cart?.length) setCart(me.user.cart.map((i) => ({ ...i, checked: true })));
-        if (me.user?.wishlist?.length) setWishlist(me.user.wishlist);
-        if (me.user?.recent?.length) setRecentIds(me.user.recent);
-        if (me.user?.compare?.length) setCompareIds(me.user.compare);
-        if (me.user?.city && CITIES_PVZ[me.user.city]) setCityState(me.user.city);
+        const u = me.user;
+        setUser(u);
+
+        if (u?.cart?.length) {
+          const syncedCart = u.cart.map((i) => ({ ...i, checked: true }));
+          setCart(syncedCart);
+          localStorage.setItem('zilqa_cart', JSON.stringify(u.cart));
+        } else {
+          const localCart = readJson('zilqa_cart', []);
+          if (Array.isArray(localCart) && localCart.length) {
+            apiRequest('/api/user/cart', { method: 'PUT', body: JSON.stringify({ items: localCart }) }).catch(() => {});
+          }
+        }
+
+        if (u?.wishlist?.length) {
+          setWishlist(u.wishlist);
+          localStorage.setItem('zilqa_wl', JSON.stringify(u.wishlist));
+        } else {
+          const localWl = readJson('zilqa_wl', []);
+          if (Array.isArray(localWl) && localWl.length) {
+            apiRequest('/api/user/wishlist', { method: 'PUT', body: JSON.stringify({ items: localWl }) }).catch(() => {});
+          }
+        }
+
+        if (u?.recent?.length) {
+          setRecentIds(u.recent);
+          localStorage.setItem('zilqa_recent', JSON.stringify(u.recent));
+        }
+        if (u?.compare?.length) {
+          setCompareIds(u.compare);
+          localStorage.setItem('zilqa_cmp', JSON.stringify(u.compare));
+        }
+        if (u?.city && CITIES_PVZ[u.city]) {
+          setCityState(u.city);
+          localStorage.setItem('zilqa_city', u.city);
+        }
+
         const ord = await apiRequest('/api/orders');
         setOrders(ord.items || []);
       } catch {
-        localStorage.removeItem('baraka_token');
+        localStorage.removeItem('zilqa_token');
         setUser(null);
       }
     }
-  }, []);
+    setLoading(false);
+  }, [showToast]);
 
   useEffect(() => {
     loadBootstrap();
   }, [loadBootstrap]);
 
+  const refreshOrders = useCallback(async () => {
+    if (!localStorage.getItem('zilqa_token')) return;
+    try {
+      const ord = await apiRequest('/api/orders');
+      setOrders(ord.items || []);
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const syncState = useCallback((payload) => {
-    if (localStorage.getItem('baraka_token')) {
+    if (localStorage.getItem('zilqa_token')) {
       apiRequest('/api/user/state', { method: 'PUT', body: JSON.stringify(payload) }).catch(() => {});
     }
   }, []);
 
   const persistCart = useCallback((nextCart) => {
     const clean = nextCart.map(({ id, qty, variant }) => ({ id, qty, variant: variant || '' }));
-    localStorage.setItem('baraka_cart', JSON.stringify(clean));
-    if (localStorage.getItem('baraka_token')) {
+    localStorage.setItem('zilqa_cart', JSON.stringify(clean));
+    if (localStorage.getItem('zilqa_token')) {
       apiRequest('/api/user/cart', { method: 'PUT', body: JSON.stringify({ items: clean }) }).catch(() => {});
     }
   }, []);
 
   const addToCart = useCallback((pid, variant = '') => {
+    const prod = productsRef.current.find((p) => p.id === pid);
+    const maxStock = prod ? prod.stock : 99;
+    if (maxStock <= 0) {
+      showToast('Товара нет в наличии', 'warning');
+      return;
+    }
+
+    let capped = false;
     setCart((prev) => {
       const idx = prev.findIndex((i) => i.id === pid);
-      const next = idx >= 0
-        ? prev.map((i, k) => (k === idx ? { ...i, qty: i.qty + 1, variant: variant || i.variant } : i))
-        : [...prev, { id: pid, qty: 1, checked: true, variant }];
+      if (idx >= 0) {
+        if (prev[idx].qty >= maxStock) {
+          capped = true;
+          return prev;
+        }
+        const next = prev.map((i, k) =>
+          k === idx ? { ...i, qty: Math.min(maxStock, i.qty + 1), variant: variant || i.variant } : i
+        );
+        persistCart(next);
+        return next;
+      }
+      const next = [...prev, { id: pid, qty: 1, checked: true, variant }];
       persistCart(next);
       return next;
     });
-    showToast('Добавлено в корзину');
+    if (capped) {
+      showToast(`Доступно максимум ${maxStock} шт.`, 'warning');
+    } else {
+      showToast('Добавлено в корзину');
+    }
   }, [persistCart, showToast]);
 
   const changeCartQty = useCallback((pid, delta) => {
+    const prod = productsRef.current.find((p) => p.id === pid);
+    const maxStock = prod ? prod.stock : 99;
+    let capped = false;
+
     setCart((prev) => {
       const next = prev
-        .map((i) => (i.id === pid ? { ...i, qty: i.qty + delta } : i))
+        .map((i) => {
+          if (i.id !== pid) return i;
+          const desired = i.qty + delta;
+          if (delta > 0 && desired > maxStock) {
+            capped = true;
+            return i;
+          }
+          return { ...i, qty: desired };
+        })
         .filter((i) => i.qty > 0);
       persistCart(next);
       return next;
     });
-  }, [persistCart]);
+    if (capped) {
+      showToast(`Доступно максимум ${maxStock} шт.`, 'warning');
+    }
+  }, [persistCart, showToast]);
 
   const removeFromCart = useCallback((pid) => {
     setCart((prev) => {
@@ -144,8 +241,8 @@ export function StoreProvider({ children }) {
     setWishlist((prev) => {
       const exists = prev.includes(pid);
       const next = exists ? prev.filter((id) => id !== pid) : [...prev, pid];
-      localStorage.setItem('baraka_wl', JSON.stringify(next));
-      if (localStorage.getItem('baraka_token')) {
+      localStorage.setItem('zilqa_wl', JSON.stringify(next));
+      if (localStorage.getItem('zilqa_token')) {
         apiRequest('/api/user/wishlist', { method: 'PUT', body: JSON.stringify({ items: next }) }).catch(() => {});
       }
       showToast(exists ? 'Убрано из избранного' : 'Добавлено в избранное', exists ? 'info' : 'success');
@@ -157,7 +254,7 @@ export function StoreProvider({ children }) {
     setCompareIds((prev) => {
       if (prev.includes(pid)) {
         const next = prev.filter((id) => id !== pid);
-        localStorage.setItem('baraka_cmp', JSON.stringify(next));
+        localStorage.setItem('zilqa_cmp', JSON.stringify(next));
         syncState({ compare: next });
         return next;
       }
@@ -166,7 +263,7 @@ export function StoreProvider({ children }) {
         return prev;
       }
       const next = [...prev, pid];
-      localStorage.setItem('baraka_cmp', JSON.stringify(next));
+      localStorage.setItem('zilqa_cmp', JSON.stringify(next));
       syncState({ compare: next });
       showToast('Добавлено к сравнению');
       return next;
@@ -175,8 +272,9 @@ export function StoreProvider({ children }) {
 
   const pushRecent = useCallback((pid) => {
     setRecentIds((prev) => {
+      if (prev[0] === pid) return prev;
       const next = [pid, ...prev.filter((id) => id !== pid)].slice(0, 8);
-      localStorage.setItem('baraka_recent', JSON.stringify(next));
+      localStorage.setItem('zilqa_recent', JSON.stringify(next));
       syncState({ recent: next });
       return next;
     });
@@ -184,7 +282,7 @@ export function StoreProvider({ children }) {
 
   const setCity = useCallback((c) => {
     setCityState(c);
-    localStorage.setItem('baraka_city', c);
+    localStorage.setItem('zilqa_city', c);
     syncState({ city: c });
     setCityOpen(false);
     showToast(`Город доставки: ${c}`, 'info');
@@ -192,37 +290,45 @@ export function StoreProvider({ children }) {
 
   const setLang = useCallback((l) => {
     setLangState(l);
-    localStorage.setItem('baraka_lang', l);
+    localStorage.setItem('zilqa_lang', l);
   }, []);
 
   const setThemeMode = useCallback((m) => {
     setThemeModeState(m);
-    localStorage.setItem('baraka_theme', m);
+    localStorage.setItem('zilqa_theme', m);
   }, []);
 
   const setAccent = useCallback((a) => {
     setAccentState(a);
-    localStorage.setItem('baraka_accent', a);
+    localStorage.setItem('zilqa_accent_v3', a);
   }, []);
 
   const logout = useCallback(async () => {
     try { await apiRequest('/api/auth/logout', { method: 'POST' }); } catch {}
-    localStorage.removeItem('baraka_token');
+    localStorage.removeItem('zilqa_token');
+    localStorage.removeItem('zilqa_cart');
+    localStorage.removeItem('zilqa_wl');
+    localStorage.removeItem('zilqa_cmp');
+    localStorage.removeItem('zilqa_recent');
     setUser(null);
     setOrders([]);
+    setCart([]);
+    setWishlist([]);
+    setCompareIds([]);
+    setRecentIds([]);
     showToast('Вы вышли из аккаунта', 'info');
   }, [showToast]);
 
   const value = useMemo(() => ({
-    products, setProducts, sellers, setSellers, promos, setPromos,
-    user, setUser, orders, setOrders, loadBootstrap,
+    products, setProducts, sellers, setSellers, promos, setPromos, loading,
+    user, setUser, orders, setOrders, loadBootstrap, refreshOrders,
     cart, setCart, persistCart, addToCart, changeCartQty, removeFromCart, toggleCartItem, toggleSelectAllCart,
     wishlist, toggleWishlist, compareIds, toggleCompare, recentIds, pushRecent,
     city, setCity, lang, setLang, themeMode, setThemeMode, accent, setAccent, isDark,
     t, getCatLabel, showToast, toast, setToast,
     authOpen, setAuthOpen, cityOpen, setCityOpen, qrOrder, setQrOrder, logout,
   }), [
-    products, sellers, promos, user, orders, loadBootstrap,
+    products, sellers, promos, loading, user, orders, loadBootstrap, refreshOrders,
     cart, persistCart, addToCart, changeCartQty, removeFromCart, toggleCartItem, toggleSelectAllCart,
     wishlist, toggleWishlist, compareIds, toggleCompare, recentIds, pushRecent,
     city, setCity, lang, setLang, themeMode, setThemeMode, accent, setAccent, isDark,

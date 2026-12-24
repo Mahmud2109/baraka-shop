@@ -1,5 +1,5 @@
 export async function apiRequest(path, options = {}) {
-  const token = localStorage.getItem('baraka_token') || '';
+  const token = localStorage.getItem('zilqa_token') || '';
   const headers = {
     'Content-Type': 'application/json',
     ...(options.headers || {}),

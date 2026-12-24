@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Box,
   Button,
   Chip,
   Container,
+  Divider,
   Grid,
   MenuItem,
   Paper,
@@ -16,19 +18,50 @@ import {
 import QrCode2Icon from '@mui/icons-material/QrCode2';
 import { useStore } from '../context/StoreContext';
 import { apiRequest } from '../api/client';
-import { fmtPrice } from '../i18n/translations';
+import { ORDER_STATUS_META, PAYMENT_METHOD_LABELS, fmtDate, fmtPrice } from '../i18n/translations';
 import ProductCard from '../components/ProductCard';
 
 export function ProfilePage() {
-  const { user, setUser, orders, products, wishlist, setAuthOpen, setQrOrder, logout, showToast, t } = useStore();
-  const [tab, setTab] = useState(0);
+  const {
+    user,
+    setUser,
+    orders,
+    setOrders,
+    products,
+    loadBootstrap,
+    wishlist,
+    setAuthOpen,
+    setQrOrder,
+    logout,
+    showToast,
+    t,
+  } = useStore();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab') === 'orders' ? 1 : searchParams.get('tab') === 'wishlist' ? 2 : searchParams.get('tab') === 'security' ? 3 : 0;
+  const [tab, setTab] = useState(initialTab);
   const [form, setForm] = useState({
     name: user?.name || '',
     surname: user?.surname || '',
     phone: user?.phone || '',
+    email: user?.email || '',
     gender: user?.gender || '',
     birthdate: user?.birthdate || '',
   });
+  const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '' });
+
+  // Keep form synchronized when user loads asynchronously
+  useEffect(() => {
+    if (user) {
+      setForm({
+        name: user.name || '',
+        surname: user.surname || '',
+        phone: user.phone || '',
+        email: user.email || '',
+        gender: user.gender || '',
+        birthdate: user.birthdate || '',
+      });
+    }
+  }, [user]);
 
   if (!user) {
     return (
@@ -48,12 +81,46 @@ export function ProfilePage() {
   const handleSaveProfile = async (e) => {
     e.preventDefault();
     try {
-      const res = await apiRequest('/api/user/profile', {
+      const res = await apiRequest('/api/auth/profile', {
         method: 'PUT',
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          phone: form.phone.replace(/[\s\-()]+/g, ''),
+        }),
       });
       setUser(res.user);
       showToast('Профиль сохранён');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await apiRequest('/api/auth/password', {
+        method: 'POST',
+        body: JSON.stringify(pwForm),
+      });
+      if (res.token) localStorage.setItem('zilqa_token', res.token);
+      setPwForm({ currentPassword: '', newPassword: '' });
+      showToast('Пароль успешно изменён');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const handleCancelOrder = async (orderId) => {
+    try {
+      const res = await apiRequest(`/api/orders/${encodeURIComponent(orderId)}/cancel`, {
+        method: 'POST',
+      });
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? res.order : o)));
+      if (typeof res.bonus === 'number') {
+        setUser((prev) => (prev ? { ...prev, bonus: res.bonus } : prev));
+      }
+      loadBootstrap();
+      showToast('Заказ отменён, бонусы и остаток возвращены', 'info');
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -64,30 +131,41 @@ export function ProfilePage() {
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} mb={3} spacing={2}>
         <Box>
           <Typography variant="h5" fontWeight={800}>
-            {user.name || user.email}
+            {user.name} {user.surname}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Бонусы Baraka: <strong>{fmtPrice(user.bonus || 0)}</strong>
+            {user.email} · Бонусы Zilqa: <strong>{fmtPrice(user.bonus || 0)}</strong>
           </Typography>
         </Box>
         <Button variant="outlined" color="error" onClick={logout}>
-          Выйти
+          {t('logout')}
         </Button>
       </Stack>
 
-      <Paper elevation={0} sx={{ p: 3, borderRadius: 4, bgcolor: 'background.paper' }}>
-        <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 3 }} variant="scrollable">
+      <Paper elevation={0} sx={{ p: 3, borderRadius: '12px', bgcolor: 'background.paper' }}>
+        <Tabs
+          value={tab}
+          onChange={(_, v) => {
+            setTab(v);
+            const names = ['profile', 'orders', 'wishlist', 'security'];
+            setSearchParams(v === 0 ? {} : { tab: names[v] });
+          }}
+          sx={{ mb: 3 }}
+          variant="scrollable"
+        >
           <Tab label="Мои данные" />
           <Tab label={`Мои заказы (${orders.length})`} />
           <Tab label={`Избранное (${wishProducts.length})`} />
+          <Tab label="Безопасность" />
         </Tabs>
 
         {tab === 0 && (
           <Box component="form" onSubmit={handleSaveProfile} maxWidth={520}>
             <Stack spacing={2}>
-              <TextField label="Имя" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <TextField label="Имя" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
               <TextField label="Фамилия" value={form.surname} onChange={(e) => setForm({ ...form, surname: e.target.value })} />
-              <TextField label="Телефон" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+              <TextField label="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
+              <TextField label="Телефон (+998901234567)" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required />
               <TextField select label="Пол" value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })}>
                 <MenuItem value="">Не указан</MenuItem>
                 <MenuItem value="male">Мужской</MenuItem>
@@ -106,37 +184,99 @@ export function ProfilePage() {
             {orders.length === 0 ? (
               <Typography color="text.secondary">У вас пока нет заказов</Typography>
             ) : (
-              orders.map((ord) => (
-                <Paper key={ord.id} variant="outlined" sx={{ p: 2, borderRadius: 3 }}>
-                  <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={1}>
-                    <Box>
-                      <Typography fontWeight={800}>Заказ #{ord.id}</Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {ord.date} · {ord.address}
-                      </Typography>
-                    </Box>
-                    <Stack direction="row" spacing={1} alignItems="center">
-                      <Chip size="small" label={ord.status} color="primary" />
-                      <Typography fontWeight={800}>{fmtPrice(ord.total)}</Typography>
-                      <Button size="small" startIcon={<QrCode2Icon />} onClick={() => setQrOrder(ord)}>
-                        QR
-                      </Button>
+              orders.map((ord) => {
+                const meta = ORDER_STATUS_META[ord.status] || { label: ord.status, color: 'default' };
+                return (
+                  <Paper key={ord.id} elevation={0} sx={{ p: 2.2, borderRadius: '10px', bgcolor: 'action.hover' }}>
+                    <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={1.5}>
+                      <Box>
+                        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" gap={0.5}>
+                          <Typography fontWeight={800}>Заказ #{ord.id}</Typography>
+                          <Chip size="small" label={meta.label} color={meta.color} />
+                        </Stack>
+                        <Typography variant="caption" color="text.secondary" display="block" mt={0.4}>
+                          {fmtDate(ord.date)} · {ord.pickupPoint || ord.city}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          Оплата: {PAYMENT_METHOD_LABELS[ord.paymentMethod] || ord.paymentMethod}
+                          {ord.promoCode ? ` · Промокод: ${ord.promoCode}` : ''}
+                        </Typography>
+                      </Box>
+                      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                        <Typography fontWeight={800}>{fmtPrice(ord.total)}</Typography>
+                        <Button size="small" startIcon={<QrCode2Icon />} onClick={() => setQrOrder(ord)}>
+                          QR
+                        </Button>
+                        {ord.status === 'processing' && (
+                          <Button size="small" color="error" onClick={() => handleCancelOrder(ord.id)}>
+                            Отменить
+                          </Button>
+                        )}
+                      </Stack>
                     </Stack>
-                  </Stack>
-                </Paper>
-              ))
+                    {ord.items?.length > 0 && (
+                      <>
+                        <Divider sx={{ my: 1.2 }} />
+                        <Stack spacing={0.5}>
+                          {ord.items.map((it, idx) => (
+                            <Stack key={idx} direction="row" justifyContent="space-between">
+                              <Typography variant="body2" color="text.secondary">
+                                {it.name} × {it.qty}
+                              </Typography>
+                              <Typography variant="body2" fontWeight={600}>
+                                {fmtPrice(it.price * it.qty)}
+                              </Typography>
+                            </Stack>
+                          ))}
+                        </Stack>
+                      </>
+                    )}
+                  </Paper>
+                );
+              })
             )}
           </Stack>
         )}
 
         {tab === 2 && (
-          <Grid container spacing={2}>
-            {wishProducts.map((p) => (
-              <Grid item xs={6} sm={4} md={3} key={p.id}>
-                <ProductCard product={p} />
-              </Grid>
-            ))}
-          </Grid>
+          wishProducts.length === 0 ? (
+            <Typography color="text.secondary">В избранном пока пусто</Typography>
+          ) : (
+            <Grid container spacing={2}>
+              {wishProducts.map((p) => (
+                <Grid item xs={6} sm={4} md={3} key={p.id}>
+                  <ProductCard product={p} />
+                </Grid>
+              ))}
+            </Grid>
+          )
+        )}
+
+        {tab === 3 && (
+          <Box component="form" onSubmit={handleChangePassword} maxWidth={420}>
+            <Typography variant="subtitle1" fontWeight={700} mb={2}>
+              Смена пароля
+            </Typography>
+            <Stack spacing={2}>
+              <TextField
+                label="Текущий пароль"
+                type="password"
+                value={pwForm.currentPassword}
+                onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })}
+                required
+              />
+              <TextField
+                label="Новый пароль (мин. 8 симв. и цифра)"
+                type="password"
+                value={pwForm.newPassword}
+                onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
+                required
+              />
+              <Button type="submit" variant="contained">
+                Обновить пароль
+              </Button>
+            </Stack>
+          </Box>
         )}
       </Paper>
     </Container>

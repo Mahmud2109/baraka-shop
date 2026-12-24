@@ -1,3 +1,229 @@
-from django.test import TestCase
+import base64
+import io
+import tempfile
 
-# Create your tests here.
+from django.contrib.auth.models import User
+from django.test import override_settings
+from PIL import Image
+from rest_framework.test import APITestCase
+
+from .models import Order, Product, PromoCode, Seller, UserProfile
+
+
+class ZilqaAPITests(APITestCase):
+    def setUp(self):
+        self.admin_user = User.objects.create_superuser('admin_test', 'admin@test.uz', 'Admin2026!')
+        self.admin_user.first_name = 'Admin'
+        self.admin_user.save()
+        UserProfile.objects.create(user=self.admin_user, phone='+998900000001', surname='Root', role='admin')
+
+        self.buyer = User.objects.create_user('+998901112233', 'buyer@test.uz', 'Buyer2026!', first_name='Ali')
+        self.buyer_profile = UserProfile.objects.create(
+            user=self.buyer, phone='+998901112233', surname='Karimov', bonus=200000
+        )
+
+        self.seller_user = User.objects.create_user('+998902223344', 'seller@test.uz', 'Seller2026!', first_name='Vali')
+        UserProfile.objects.create(user=self.seller_user, phone='+998902223344', surname='Shopov')
+        self.seller = Seller.objects.create(id='s_test', owner=self.seller_user, name='TestShop', orders=0, subs=0)
+
+        self.product = Product.objects.create(
+            id='p_test',
+            seller=self.seller,
+            name='Test Phone',
+            cat='Электроника',
+            subcat='Смартфоны',
+            price=400000,
+            old_price=500000,
+            rating=5.0,
+            reviews_count=1,
+            stock=5,
+        )
+
+        self.promo_pct = PromoCode.objects.create(
+            code='TEST10', promo_type='percent', value=10, min_order=0, active=True, desc='10% off'
+        )
+        self.promo_min = PromoCode.objects.create(
+            code='BIG500', promo_type='fixed', value=50000, min_order=500000, active=True, desc='50k off from 500k'
+        )
+
+    def _auth(self, user):
+        self.client.force_authenticate(user=user)
+
+    def test_register_normalizes_phone_and_rejects_duplicates(self):
+        res = self.client.post('/api/auth/register', {
+            'name': 'Diyor',
+            'surname': 'Test',
+            'phone': '+998 90 999 88 77',
+            'email': 'diyor@test.uz',
+            'password': 'Password1',
+        }, format='json')
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(res.data['user']['phone'], '+998909998877')
+
+        dup = self.client.post('/api/auth/register', {
+            'name': 'Diyor2',
+            'surname': 'Test',
+            'phone': '+998909998877',
+            'email': 'diyor2@test.uz',
+            'password': 'Password1',
+        }, format='json')
+        self.assertEqual(dup.status_code, 409)
+
+    def test_profile_update_validates_email_and_phone(self):
+        self._auth(self.buyer)
+        bad_email = self.client.put('/api/auth/profile', {'email': 'not-an-email'}, format='json')
+        self.assertEqual(bad_email.status_code, 400)
+
+        dup_phone = self.client.put('/api/auth/profile', {'phone': '+998902223344'}, format='json')
+        self.assertEqual(dup_phone.status_code, 409)
+
+        ok = self.client.put('/api/auth/profile', {'name': 'Ali Updated'}, format='json')
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(ok.data['user']['name'], 'Ali Updated')
+
+    def test_product_detail_get_and_bad_create_inputs(self):
+        res = self.client.get(f'/api/products/{self.product.id}')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data['product']['name'], 'Test Phone')
+        self.assertEqual(res.data['seller']['id'], 's_test')
+        self.assertIn('reviews', res.data)
+        self.assertIn('questions', res.data)
+
+        self._auth(self.seller_user)
+        bad = self.client.post('/api/products', {
+            'name': 'Bad', 'cat': 'Электроника', 'price': 1000, 'stock': 'abc',
+        }, format='json')
+        self.assertEqual(bad.status_code, 400)
+
+    def test_order_flow_stock_promo_bonus_and_cancel_restore(self):
+        self._auth(self.buyer)
+
+        # Insufficient stock
+        over = self.client.post('/api/orders', {
+            'items': [{'id': self.product.id, 'qty': 10}],
+        }, format='json')
+        self.assertEqual(over.status_code, 400)
+
+        # Promo below min_order
+        bad_promo = self.client.post('/api/orders', {
+            'items': [{'id': self.product.id, 'qty': 1}],
+            'promoCode': 'BIG500',
+        }, format='json')
+        self.assertEqual(bad_promo.status_code, 400)
+
+        # Valid order: subtotal 400000, TEST10 discount 40000 -> 360000
+        # bonus capped at 50% of 360000 = 180000, courier fee 25000 -> total 205000
+        # earned_bonus = round(205000 * 0.02) = 4100
+        res = self.client.post('/api/orders', {
+            'items': [{'id': self.product.id, 'qty': 1}],
+            'promoCode': 'TEST10',
+            'deliveryType': 'courier',
+            'city': 'Ташкент',
+            'pickupPoint': 'ул. Тест, 1',
+            'paymentMethod': 'cash',
+            'useBonus': True,
+        }, format='json')
+        self.assertEqual(res.status_code, 201)
+        order = res.data['order']
+        self.assertEqual(order['subtotal'], 400000)
+        self.assertEqual(order['discount'], 40000)
+        self.assertEqual(order['bonusUsed'], 180000)
+        self.assertEqual(order['deliveryFee'], 25000)
+        self.assertEqual(order['total'], 205000)
+        self.assertEqual(order['earnedBonus'], 4100)
+        self.assertEqual(order['paymentMethod'], 'cash')
+
+        self.product.refresh_from_db()
+        self.seller.refresh_from_db()
+        self.buyer_profile.refresh_from_db()
+        self.assertEqual(self.product.stock, 4)
+        self.assertEqual(self.seller.orders, 1)
+        self.assertEqual(self.buyer_profile.bonus, 200000 - 180000 + 4100)
+
+        # Cancel restores stock, seller orders, and bonus
+        cancel = self.client.post(f"/api/orders/{order['id']}/cancel")
+        self.assertEqual(cancel.status_code, 200)
+        self.product.refresh_from_db()
+        self.seller.refresh_from_db()
+        self.buyer_profile.refresh_from_db()
+        self.assertEqual(self.product.stock, 5)
+        self.assertEqual(self.seller.orders, 0)
+        self.assertEqual(self.buyer_profile.bonus, 200000)
+
+        # Seller cannot change status of cancelled order
+        self._auth(self.seller_user)
+        upd = self.client.post(f"/api/seller/orders/{order['id']}/status", {'status': 'shipping'}, format='json')
+        self.assertEqual(upd.status_code, 400)
+
+    def test_review_updates_product_rating_and_count(self):
+        self._auth(self.buyer)
+        res = self.client.post('/api/reviews', {
+            'productId': self.product.id, 'stars': 3, 'text': 'Нормальный товар',
+        }, format='json')
+        self.assertEqual(res.status_code, 201)
+        self.product.refresh_from_db()
+        # (5.0 * 1 + 3) / 2 = 4.0
+        self.assertEqual(self.product.reviews_count, 2)
+        self.assertEqual(self.product.rating, 4.0)
+
+    def test_question_answer_requires_product_seller_or_admin(self):
+        self._auth(self.buyer)
+        q_res = self.client.post('/api/questions', {
+            'productId': self.product.id, 'text': 'Есть гарантия?',
+        }, format='json')
+        self.assertEqual(q_res.status_code, 201)
+        q_id = q_res.data['question']['id']
+
+        # Random buyer forbidden
+        forbid = self.client.post(f'/api/questions/{q_id}/answer', {'text': 'Fake answer'}, format='json')
+        self.assertEqual(forbid.status_code, 403)
+
+        # Product owner allowed
+        self._auth(self.seller_user)
+        ok = self.client.post(f'/api/questions/{q_id}/answer', {'text': 'Да, 1 год'}, format='json')
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(ok.data['question']['answer']['author'], 'TestShop')
+
+    def test_upload_validates_image_bytes(self):
+        self._auth(self.seller_user)
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with override_settings(MEDIA_ROOT=tmp_media):
+                fake = base64.b64encode(b'not-a-real-png').decode()
+                bad = self.client.post('/api/upload', {'dataUrl': f'data:image/png;base64,{fake}'}, format='json')
+                self.assertEqual(bad.status_code, 400)
+
+                buf = io.BytesIO()
+                Image.new('RGB', (8, 8), color=(100, 50, 200)).save(buf, format='PNG')
+                good_b64 = base64.b64encode(buf.getvalue()).decode()
+                ok = self.client.post('/api/upload', {'dataUrl': f'data:image/png;base64,{good_b64}'}, format='json')
+                self.assertEqual(ok.status_code, 201)
+                self.assertTrue(ok.data['url'].startswith('/media/uploads/'))
+
+    def test_admin_promo_validation_and_overview(self):
+        self._auth(self.admin_user)
+        bad_pct = self.client.post('/api/admin/promos', {
+            'code': 'OVER100', 'type': 'percent', 'value': 150, 'minOrder': 0,
+        }, format='json')
+        self.assertEqual(bad_pct.status_code, 400)
+
+        ov = self.client.get('/api/admin/overview')
+        self.assertEqual(ov.status_code, 200)
+        self.assertEqual(ov.data['stats']['productsCount'], 1)
+        self.assertEqual(ov.data['stats']['usersCount'], 3)
+
+        # Cannot demote Django superuser
+        demote = self.client.post(f'/api/admin/users/{self.buyer.id}/role', {'role': 'admin'}, format='json')
+        self.assertEqual(demote.status_code, 200)
+        self.assertEqual(demote.data['user']['role'], 'admin')
+
+    def test_seller_me_endpoint(self):
+        self._auth(self.seller_user)
+        res = self.client.get('/api/seller/me')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data['seller']['id'], 's_test')
+        self.assertEqual(len(res.data['products']), 1)
+
+        self._auth(self.buyer)
+        empty = self.client.get('/api/seller/me')
+        self.assertEqual(empty.status_code, 200)
+        self.assertIsNone(empty.data['seller'])

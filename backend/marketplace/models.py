@@ -45,6 +45,7 @@ class Product(models.Model):
     id = models.CharField(max_length=40, primary_key=True)
     seller = models.ForeignKey(Seller, on_delete=models.CASCADE, related_name='products')
     name = models.CharField(max_length=140)
+    desc = models.CharField(max_length=240, blank=True, default='')
     cat = models.CharField(max_length=60)
     subcat = models.CharField(max_length=60, blank=True, default='Общее')
     price = models.BigIntegerField()

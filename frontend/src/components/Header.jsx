@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   AppBar,
   Avatar,
@@ -43,10 +43,11 @@ import CloseIcon from '@mui/icons-material/Close';
 import { useStore } from '../context/StoreContext';
 import { CATEGORIES, fmtPrice } from '../i18n/translations';
 import { THEME_ACCENTS } from '../theme/theme';
-import BarakaLogo from './Logo';
+import ZilqaLogo from './Logo';
 
 export function Header() {
   const navigate = useNavigate();
+  const location = useLocation();
   const {
     products,
     user,
@@ -76,13 +77,20 @@ export function Header() {
   const [langAnchor, setLangAnchor] = useState(null);
   const [userAnchor, setUserAnchor] = useState(null);
 
+  useEffect(() => {
+    if (location.pathname === '/catalog') {
+      const sp = new URLSearchParams(location.search);
+      setQuery(sp.get('q') || '');
+    }
+  }, [location.pathname, location.search]);
+
   const cartCount = useMemo(() => cart.reduce((sum, i) => sum + (i.qty || 0), 0), [cart]);
 
   const suggestions = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
     return products
-      .filter((p) => `${p.title} ${p.cat} ${p.sub} ${p.brand}`.toLowerCase().includes(q))
+      .filter((p) => `${p.name} ${p.desc || ''} ${p.cat} ${p.subcat}`.toLowerCase().includes(q))
       .slice(0, 6);
   }, [products, query]);
 
@@ -116,7 +124,6 @@ export function Header() {
           borderBottom: '1px solid',
           borderColor: 'divider',
           bgcolor: 'background.paper',
-          backdropFilter: 'blur(12px)',
         }}
       >
         {/* Top Utility Strip (Desktop) */}
@@ -142,7 +149,7 @@ export function Header() {
                   {city}
                 </Button>
                 <Typography variant="caption" color="text.secondary">
-                  {t('delivery_1day') === 'delivery_1day' ? 'Бесплатная доставка в ПВЗ' : t('delivery_1day')}
+                  {t('deliveryFree')}
                 </Typography>
               </Stack>
 
@@ -155,7 +162,7 @@ export function Header() {
                   startIcon={<CompareArrowsIcon fontSize="small" />}
                   sx={{ fontSize: 12, py: 0.25 }}
                 >
-                  Сравнение {compareIds.length > 0 ? `(${compareIds.length})` : ''}
+                  {t('compare')} {compareIds.length > 0 ? `(${compareIds.length})` : ''}
                 </Button>
                 <Button
                   size="small"
@@ -165,7 +172,7 @@ export function Header() {
                   startIcon={<StorefrontOutlinedIcon fontSize="small" />}
                   sx={{ fontSize: 12, py: 0.25 }}
                 >
-                  Кабинет продавца
+                  {t('sellerDash')}
                 </Button>
                 {user?.role === 'admin' && (
                   <Button
@@ -176,7 +183,7 @@ export function Header() {
                     startIcon={<AdminPanelSettingsOutlinedIcon fontSize="small" />}
                     sx={{ fontSize: 12, py: 0.25 }}
                   >
-                    Админ-панель
+                    {t('adminPanel')}
                   </Button>
                 )}
               </Stack>
@@ -203,7 +210,7 @@ export function Header() {
               to="/"
               sx={{ textDecoration: 'none', color: 'inherit', display: 'flex', alignItems: 'center', mr: { xs: 'auto', md: 1 } }}
             >
-              <BarakaLogo size={36} />
+              <ZilqaLogo size={38} />
             </Box>
 
             {/* Desktop Catalog Button */}
@@ -226,13 +233,13 @@ export function Header() {
                 flex: 1,
                 position: 'relative',
                 alignItems: 'center',
-                bgcolor: 'action.hover',
-                borderRadius: 2.5,
+                bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#1E293B' : '#F1F5F9'),
+                borderRadius: '8px',
                 px: 1.5,
-                py: 0.5,
+                py: 0.45,
                 border: '1.5px solid',
                 borderColor: searchFocused ? 'primary.main' : 'transparent',
-                transition: 'border-color 0.2s',
+                transition: 'border-color 0.15s',
               }}
             >
               <InputBase
@@ -242,9 +249,20 @@ export function Header() {
                 onFocus={() => setSearchFocused(true)}
                 onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
                 placeholder={t('searchPlaceholder')}
+                inputProps={{ 'aria-label': t('searchPlaceholder') }}
                 sx={{ fontSize: 14 }}
               />
-              <IconButton type="submit" size="small" color="primary">
+              {query && (
+                <IconButton
+                  size="small"
+                  aria-label="clear search"
+                  onClick={() => setQuery('')}
+                  sx={{ mr: 0.25 }}
+                >
+                  <CloseIcon fontSize="small" />
+                </IconButton>
+              )}
+              <IconButton type="submit" size="small" color="primary" aria-label={t('search')}>
                 <SearchIcon />
               </IconButton>
 
@@ -258,7 +276,7 @@ export function Header() {
                     right: 0,
                     mt: 1,
                     zIndex: 1300,
-                    borderRadius: 2.5,
+                    borderRadius: '10px',
                     overflow: 'hidden',
                   }}
                 >
@@ -266,7 +284,8 @@ export function Header() {
                     {suggestions.map((p) => (
                       <ListItemButton
                         key={p.id}
-                        onMouseDown={() => {
+                        onMouseDown={(e) => {
+                          e.preventDefault();
                           setSearchFocused(false);
                           navigate(`/product/${p.id}`);
                         }}
@@ -274,11 +293,11 @@ export function Header() {
                         <Box
                           component="img"
                           src={p.img}
-                          alt={p.title}
-                          sx={{ width: 38, height: 38, borderRadius: 1.5, objectFit: 'cover', mr: 1.5 }}
+                          alt={p.name}
+                          sx={{ width: 38, height: 38, borderRadius: '6px', objectFit: 'cover', mr: 1.5, bgcolor: 'action.hover' }}
                         />
                         <ListItemText
-                          primary={p.title}
+                          primary={p.name}
                           secondary={`${getCatLabel(p.cat)} · ${fmtPrice(p.price)}`}
                           primaryTypographyProps={{ noWrap: true, fontWeight: 600, fontSize: 13 }}
                           secondaryTypographyProps={{ fontSize: 12 }}
@@ -290,11 +309,12 @@ export function Header() {
               )}
             </Box>
 
-            {/* Mobile City + Theme + Lang (kept outside burger menu as requested) */}
+            {/* Mobile City + Theme + Lang */}
             <Stack direction="row" spacing={0.25} alignItems="center">
               <Tooltip title={city}>
                 <IconButton
                   size="small"
+                  aria-label={city}
                   onClick={() => setCityOpen(true)}
                   sx={{ display: { xs: 'inline-flex', md: 'none' } }}
                 >
@@ -302,14 +322,12 @@ export function Header() {
                 </IconButton>
               </Tooltip>
 
-              {/* Theme & Accent */}
               <Tooltip title={`Theme: ${themeMode}`}>
-                <IconButton size="small" onClick={(e) => setThemeAnchor(e.currentTarget)}>
+                <IconButton size="small" aria-label="theme settings" onClick={(e) => setThemeAnchor(e.currentTarget)}>
                   <ThemeIcon fontSize="small" />
                 </IconButton>
               </Tooltip>
 
-              {/* Language */}
               <Button
                 size="small"
                 color="inherit"
@@ -322,24 +340,28 @@ export function Header() {
 
             {/* Desktop Action Buttons */}
             <Stack direction="row" spacing={0.5} alignItems="center" sx={{ display: { xs: 'none', md: 'flex' } }}>
-              <IconButton component={RouterLink} to="/wishlist" color="inherit">
-                <Badge badgeContent={wishlist.length} color="primary">
-                  <FavoriteBorderIcon />
-                </Badge>
-              </IconButton>
+              <Tooltip title={t('wishlist')}>
+                <IconButton component={RouterLink} to="/wishlist" color="inherit" aria-label={t('wishlist')}>
+                  <Badge badgeContent={wishlist.length} color="primary">
+                    <FavoriteBorderIcon />
+                  </Badge>
+                </IconButton>
+              </Tooltip>
 
-              <IconButton component={RouterLink} to="/cart" color="inherit">
-                <Badge badgeContent={cartCount} color="primary">
-                  <ShoppingBagOutlinedIcon />
-                </Badge>
-              </IconButton>
+              <Tooltip title={t('cart')}>
+                <IconButton component={RouterLink} to="/cart" color="inherit" aria-label={t('cart')}>
+                  <Badge badgeContent={cartCount} color="primary">
+                    <ShoppingBagOutlinedIcon />
+                  </Badge>
+                </IconButton>
+              </Tooltip>
 
               {user ? (
                 <Button
                   color="inherit"
                   onClick={(e) => setUserAnchor(e.currentTarget)}
                   startIcon={
-                    <Avatar sx={{ width: 28, height: 28, fontSize: 13, bgcolor: 'primary.main' }}>
+                    <Avatar sx={{ width: 28, height: 28, fontSize: 13, bgcolor: 'primary.main', color: 'primary.contrastText' }}>
                       {(user.name || user.email || 'U')[0].toUpperCase()}
                     </Avatar>
                   }
@@ -368,7 +390,7 @@ export function Header() {
         anchorEl={catAnchor}
         onClose={() => setCatAnchor(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-        PaperProps={{ sx: { width: 580, maxWidth: '95vw', p: 2, mt: 1, borderRadius: 3 } }}
+        PaperProps={{ sx: { width: 580, maxWidth: '95vw', p: 2, mt: 1, borderRadius: '12px' } }}
       >
         <Stack direction="row" spacing={2}>
           <List dense sx={{ width: 220, borderRight: '1px solid', borderColor: 'divider', pr: 1 }}>
@@ -416,7 +438,7 @@ export function Header() {
         anchorEl={themeAnchor}
         onClose={() => setThemeAnchor(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-        PaperProps={{ sx: { p: 2, width: 250, borderRadius: 3 } }}
+        PaperProps={{ sx: { p: 2, width: 250, borderRadius: '12px' } }}
       >
         <Typography variant="caption" fontWeight={700} color="text.secondary" display="block" mb={1}>
           THEME MODE
@@ -447,12 +469,14 @@ export function Header() {
         </Stack>
         <Stack direction="row" spacing={1} flexWrap="wrap">
           {Object.entries(THEME_ACCENTS).map(([key, val]) => (
-            <Tooltip key={key} title={val.label}>
+            <Tooltip key={key} title={val.name}>
               <Box
+                role="button"
+                aria-label={val.name}
                 onClick={() => setAccent(key)}
                 sx={{
-                  width: 28,
-                  height: 28,
+                  width: 26,
+                  height: 26,
                   borderRadius: '50%',
                   bgcolor: val.main,
                   cursor: 'pointer',
@@ -499,7 +523,7 @@ export function Header() {
           }}
         >
           <ListItemIcon><StorefrontOutlinedIcon fontSize="small" /></ListItemIcon>
-          Кабинет продавца
+          {t('sellerDash')}
         </MenuItem>
         {user?.role === 'admin' && (
           <MenuItem
@@ -509,7 +533,7 @@ export function Header() {
             }}
           >
             <ListItemIcon><AdminPanelSettingsOutlinedIcon fontSize="small" /></ListItemIcon>
-            Админ-панель
+            {t('adminPanel')}
           </MenuItem>
         )}
         <Divider />
@@ -520,15 +544,15 @@ export function Header() {
           }}
         >
           <ListItemIcon><LogoutIcon fontSize="small" /></ListItemIcon>
-          Выйти
+          {t('logout')}
         </MenuItem>
       </Menu>
 
-      {/* Mobile Burger Drawer (Search, Catalog, Actions) */}
+      {/* Mobile Burger Drawer */}
       <Drawer anchor="left" open={drawerOpen} onClose={() => setDrawerOpen(false)} PaperProps={{ sx: { width: 310, p: 2 } }}>
         <Stack direction="row" alignItems="center" justifyContent="space-between" mb={2}>
-          <BarakaLogo size={32} />
-          <IconButton onClick={() => setDrawerOpen(false)}>
+          <ZilqaLogo size={32} />
+          <IconButton onClick={() => setDrawerOpen(false)} aria-label="close menu">
             <CloseIcon />
           </IconButton>
         </Stack>
@@ -553,7 +577,7 @@ export function Header() {
             placeholder={t('searchPlaceholder')}
             sx={{ fontSize: 14 }}
           />
-          <IconButton type="submit" size="small" color="primary">
+          <IconButton type="submit" size="small" color="primary" aria-label={t('search')}>
             <SearchIcon />
           </IconButton>
         </Box>
@@ -571,16 +595,16 @@ export function Header() {
           </ListItemButton>
           <ListItemButton onClick={() => { setDrawerOpen(false); navigate('/compare'); }}>
             <ListItemIcon><CompareArrowsIcon /></ListItemIcon>
-            <ListItemText primary={`Сравнение (${compareIds.length})`} />
+            <ListItemText primary={`${t('compare')} (${compareIds.length})`} />
           </ListItemButton>
           <ListItemButton onClick={() => { setDrawerOpen(false); navigate('/seller-dash'); }}>
             <ListItemIcon><StorefrontOutlinedIcon /></ListItemIcon>
-            <ListItemText primary="Кабинет продавца" />
+            <ListItemText primary={t('sellerDash')} />
           </ListItemButton>
           {user?.role === 'admin' && (
             <ListItemButton onClick={() => { setDrawerOpen(false); navigate('/admin'); }}>
               <ListItemIcon><AdminPanelSettingsOutlinedIcon /></ListItemIcon>
-              <ListItemText primary="Админ-панель" />
+              <ListItemText primary={t('adminPanel')} />
             </ListItemButton>
           )}
           <ListItemButton onClick={cycleTheme}>

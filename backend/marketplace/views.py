@@ -1,4 +1,6 @@
 import base64
+import binascii
+import io
 import random
 import re
 import time
@@ -8,8 +10,9 @@ from pathlib import Path
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
-from rest_framework import status
+from PIL import Image, UnidentifiedImageError
 from rest_framework.authtoken.models import Token
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -27,9 +30,78 @@ from .serializers import (
     serialize_user,
 )
 
+VALID_CATEGORIES = ('Электроника', 'Одежда', 'Красота', 'Дом', 'Спорт')
+VALID_PAYMENT_METHODS = ('card', 'cash', 'installment')
+VALID_BADGES = ('Хит', 'Новинка', 'Sale')
+IMAGE_URL_RE = re.compile(r'^(https?://|/media/)')
+HEX_COLOR_RE = re.compile(r'^#[0-9A-Fa-f]{3,8}$')
+EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+PHONE_RE = re.compile(r'^\+998\d{9}$')
+
 
 def _uid(prefix):
     return f"{prefix}-{int(time.time() * 1000)}{uuid.uuid4().hex[:6]}"
+
+
+def _safe_int(value, default=None):
+    if value is None or value == '':
+        return default
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _normalize_phone(raw):
+    cleaned = re.sub(r'[\s\-()]+', '', str(raw or '').strip())
+    return cleaned
+
+
+def _get_or_create_profile(user):
+    profile, _ = UserProfile.objects.get_or_create(user=user, defaults={'phone': user.username})
+    return profile
+
+
+def _is_admin_user(user):
+    if not user or not user.is_authenticated:
+        return False
+    if user.is_staff:
+        return True
+    profile = getattr(user, 'profile', None)
+    return bool(profile and profile.role == 'admin')
+
+
+def _restore_cancelled_order(order):
+    """Restore stock, seller order counts, and bonus balance when an order is cancelled."""
+    items = list(order.items.select_related('product', 'seller'))
+    seen_sellers = set()
+    for it in items:
+        if it.product_id:
+            Product.objects.filter(id=it.product_id).update(stock=F('stock') + it.qty)
+        if it.seller_id and it.seller_id not in seen_sellers:
+            seen_sellers.add(it.seller_id)
+            Seller.objects.filter(id=it.seller_id, orders__gt=0).update(orders=F('orders') - 1)
+    profile = _get_or_create_profile(order.user)
+    profile.bonus = max(0, profile.bonus + order.bonus_used - order.earned_bonus)
+    profile.save(update_fields=['bonus'])
+
+
+def _reapply_uncancelled_order(order):
+    """Re-apply stock, seller counts, and bonus changes if an admin re-opens a cancelled order."""
+    items = list(order.items.select_related('product', 'seller'))
+    seen_sellers = set()
+    for it in items:
+        if it.product_id:
+            prod = Product.objects.select_for_update().filter(id=it.product_id).first()
+            if prod:
+                prod.stock = max(0, prod.stock - it.qty)
+                prod.save(update_fields=['stock'])
+        if it.seller_id and it.seller_id not in seen_sellers:
+            seen_sellers.add(it.seller_id)
+            Seller.objects.filter(id=it.seller_id).update(orders=F('orders') + 1)
+    profile = _get_or_create_profile(order.user)
+    profile.bonus = max(0, profile.bonus - order.bonus_used + order.earned_bonus)
+    profile.save(update_fields=['bonus'])
 
 
 @api_view(['GET'])
@@ -46,7 +118,24 @@ def health_view(request):
 @api_view(['GET', 'POST'])
 def products_view(request):
     if request.method == 'GET':
-        items = ProductSerializer(Product.objects.all().order_by('id'), many=True).data
+        qs = Product.objects.all()
+        cat = request.GET.get('cat', '').strip()
+        subcat = request.GET.get('subcat', '').strip()
+        seller_id = request.GET.get('sellerId', '').strip()
+        q = request.GET.get('q', '').strip().lower()
+        if cat:
+            qs = qs.filter(cat=cat)
+        if subcat:
+            qs = qs.filter(subcat=subcat)
+        if seller_id:
+            qs = qs.filter(seller_id=seller_id)
+        qs = qs.order_by('id')
+        items = ProductSerializer(qs, many=True).data
+        if q:
+            items = [
+                p for p in items
+                if q in f"{p['name']} {p['cat']} {p['subcat']}".lower()
+            ]
         return Response({'ok': True, 'items': items})
 
     if not request.user.is_authenticated:
@@ -57,27 +146,39 @@ def products_view(request):
 
     data = request.data
     name = str(data.get('name', '')).strip()
+    desc = str(data.get('desc', '')).strip()[:240]
     cat = str(data.get('cat', '')).strip()
-    subcat = str(data.get('subcat', 'Общее')).strip() or 'Общее'
-    try:
-        price = int(data.get('price') or 0)
-    except (TypeError, ValueError):
-        price = 0
-    old_price = data.get('oldPrice')
-    old_price = int(old_price) if old_price else None
-    img = str(data.get('img', '')).strip()
-    if img and not re.match(r'^(https?://|/media/)', img):
-        img = ''
-    bg = str(data.get('bg', '#F1F5F9')).strip() or '#F1F5F9'
-    stock = max(0, int(data.get('stock', 15)))
+    subcat = str(data.get('subcat', 'Общее')).strip()[:60] or 'Общее'
+    price = _safe_int(data.get('price'), 0)
+    raw_old = data.get('oldPrice')
+    old_price = _safe_int(raw_old, None)
+    if raw_old not in (None, '') and old_price is None:
+        return Response({'ok': False, 'error': 'Некорректная старая цена'}, status=400)
+    if old_price is not None and old_price <= price:
+        old_price = None
 
-    if not name or len(name) > 140 or price <= 0 or cat not in ('Электроника', 'Одежда', 'Красота', 'Дом', 'Спорт'):
+    img = str(data.get('img', '')).strip()
+    if img and not IMAGE_URL_RE.match(img):
+        return Response({'ok': False, 'error': 'Некорректный URL изображения'}, status=400)
+    bg = str(data.get('bg', '#F1F5F9')).strip() or '#F1F5F9'
+    if not HEX_COLOR_RE.match(bg):
+        bg = '#F1F5F9'
+    raw_stock = data.get('stock')
+    if raw_stock in (None, ''):
+        stock = 15
+    else:
+        stock = _safe_int(raw_stock, None)
+    if stock is None or stock < 0:
+        return Response({'ok': False, 'error': 'Некорректный остаток'}, status=400)
+
+    if not name or len(name) > 140 or price <= 0 or cat not in VALID_CATEGORIES:
         return Response({'ok': False, 'error': 'Некорректные данные товара'}, status=400)
 
     prod = Product.objects.create(
         id=_uid('up'),
         seller=seller,
         name=name,
+        desc=desc,
         cat=cat,
         subcat=subcat,
         price=price,
@@ -85,14 +186,29 @@ def products_view(request):
         img=img,
         imgs=[img] if img else [],
         bg=bg,
-        stock=stock,
+        stock=min(stock, 100000),
     )
     return Response({'ok': True, 'product': ProductSerializer(prod).data}, status=201)
 
 
-@api_view(['PUT', 'DELETE'])
-@permission_classes([IsAuthenticated])
+@api_view(['GET', 'PUT', 'DELETE'])
 def product_detail_view(request, prod_id):
+    if request.method == 'GET':
+        prod = Product.objects.select_related('seller').filter(id=prod_id).first()
+        if not prod:
+            return Response({'ok': False, 'error': 'Товар не найден'}, status=404)
+        reviews = Review.objects.filter(product=prod)
+        questions = Question.objects.filter(product=prod)
+        return Response({
+            'ok': True,
+            'product': ProductSerializer(prod).data,
+            'seller': SellerSerializer(prod.seller).data,
+            'reviews': ReviewSerializer(reviews, many=True).data,
+            'questions': QuestionSerializer(questions, many=True).data,
+        })
+
+    if not request.user.is_authenticated:
+        return Response({'ok': False, 'error': 'Требуется авторизация'}, status=401)
     seller = getattr(request.user, 'shop', None)
     if not seller:
         return Response({'ok': False, 'error': 'Требуется аккаунт продавца'}, status=403)
@@ -105,23 +221,46 @@ def product_detail_view(request, prod_id):
         return Response({'ok': True})
 
     data = request.data
-    name = str(data.get('name', '')).strip()
-    if name and len(name) <= 140:
+    if 'name' in data:
+        name = str(data.get('name', '')).strip()
+        if not name or len(name) > 140:
+            return Response({'ok': False, 'error': 'Некорректное название товара'}, status=400)
         prod.name = name
-    try:
-        price = int(data.get('price') or 0)
-        if price > 0:
-            prod.price = price
-    except (TypeError, ValueError):
-        pass
-    old_price = data.get('oldPrice')
-    prod.old_price = int(old_price) if old_price else None
-    img = str(data.get('img', '')).strip()
-    if img and re.match(r'^(https?://|/media/)', img):
-        prod.img = img
-        prod.imgs = [img]
+    if 'desc' in data:
+        prod.desc = str(data.get('desc', '')).strip()[:240]
+    if 'cat' in data:
+        cat = str(data.get('cat', '')).strip()
+        if cat not in VALID_CATEGORIES:
+            return Response({'ok': False, 'error': 'Некорректная категория'}, status=400)
+        prod.cat = cat
+    if 'subcat' in data:
+        prod.subcat = str(data.get('subcat', 'Общее')).strip()[:60] or 'Общее'
+    if 'price' in data:
+        price = _safe_int(data.get('price'), None)
+        if price is None or price <= 0:
+            return Response({'ok': False, 'error': 'Некорректная цена'}, status=400)
+        prod.price = price
+    if 'oldPrice' in data:
+        raw_old = data.get('oldPrice')
+        if raw_old in (None, ''):
+            prod.old_price = None
+        else:
+            old_price = _safe_int(raw_old, None)
+            if old_price is None or old_price < 0:
+                return Response({'ok': False, 'error': 'Некорректная старая цена'}, status=400)
+            prod.old_price = old_price if old_price > prod.price else None
+    if 'img' in data:
+        img = str(data.get('img', '')).strip()
+        if img and not IMAGE_URL_RE.match(img):
+            return Response({'ok': False, 'error': 'Некорректный URL изображения'}, status=400)
+        if img:
+            prod.img = img
+            prod.imgs = [img]
     if 'stock' in data:
-        prod.stock = max(0, int(data.get('stock', prod.stock)))
+        stock = _safe_int(data.get('stock'), None)
+        if stock is None or stock < 0:
+            return Response({'ok': False, 'error': 'Некорректный остаток'}, status=400)
+        prod.stock = min(stock, 100000)
     prod.save()
     return Response({'ok': True, 'product': ProductSerializer(prod).data})
 
@@ -136,9 +275,9 @@ def sellers_view(request):
     if getattr(request.user, 'shop', None):
         return Response({'ok': False, 'error': 'Магазин уже создан'}, status=400)
 
-    name = str(request.data.get('name', '')).strip()
-    desc = str(request.data.get('desc', '')).strip()
-    logo = str(request.data.get('logo', '')).strip() or name[:2].upper()
+    name = str(request.data.get('name', '')).strip()[:100]
+    desc = str(request.data.get('desc', '')).strip()[:240]
+    logo = (str(request.data.get('logo', '')).strip() or name[:2].upper())[:10]
     if not name:
         return Response({'ok': False, 'error': 'Введите название магазина'}, status=400)
 
@@ -147,30 +286,52 @@ def sellers_view(request):
         owner=request.user,
         name=name,
         desc=desc,
-        logo=logo[:10],
+        logo=logo,
     )
     return Response({'ok': True, 'seller': SellerSerializer(seller).data, 'user': serialize_user(request.user)}, status=201)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def seller_me_view(request):
+    seller = getattr(request.user, 'shop', None)
+    if not seller:
+        return Response({'ok': True, 'seller': None, 'products': [], 'orders': []})
+    products = Product.objects.filter(seller=seller).order_by('-created_at')
+    orders = (
+        Order.objects.filter(items__seller=seller)
+        .select_related('user')
+        .distinct()
+        .prefetch_related('items')
+    )
+    return Response({
+        'ok': True,
+        'seller': SellerSerializer(seller).data,
+        'products': ProductSerializer(products, many=True).data,
+        'orders': OrderSerializer(orders, many=True).data,
+    })
 
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def seller_subscribe_view(request, seller_id):
-    seller = Seller.objects.filter(id=seller_id).first()
-    if not seller:
-        return Response({'ok': False, 'error': 'Магазин не найден'}, status=404)
-    profile, _ = UserProfile.objects.get_or_create(user=request.user, defaults={'phone': request.user.username})
-    subs = list(profile.subscriptions or [])
-    if seller_id in subs:
-        subs.remove(seller_id)
-        seller.subs = max(0, seller.subs - 1)
-        subscribed = False
-    else:
-        subs.append(seller_id)
-        seller.subs += 1
-        subscribed = True
-    profile.subscriptions = subs
-    profile.save()
-    seller.save()
+    with transaction.atomic():
+        seller = Seller.objects.select_for_update().filter(id=seller_id).first()
+        if not seller:
+            return Response({'ok': False, 'error': 'Магазин не найден'}, status=404)
+        profile = _get_or_create_profile(request.user)
+        subs = list(profile.subscriptions or [])
+        if seller_id in subs:
+            subs.remove(seller_id)
+            seller.subs = max(0, seller.subs - 1)
+            subscribed = False
+        else:
+            subs.append(seller_id)
+            seller.subs += 1
+            subscribed = True
+        profile.subscriptions = subs
+        profile.save(update_fields=['subscriptions'])
+        seller.save(update_fields=['subs'])
     return Response({'ok': True, 'subscribed': subscribed, 'subscriptions': subs, 'subsCount': seller.subs})
 
 
@@ -183,22 +344,29 @@ def promos_view(request):
 @api_view(['POST'])
 def register_view(request):
     data = request.data
-    name = str(data.get('name', '')).strip()
-    surname = str(data.get('surname', '')).strip()
-    phone = str(data.get('phone', '')).strip()
+    name = str(data.get('name', '')).strip()[:80]
+    surname = str(data.get('surname', '')).strip()[:80]
+    phone = _normalize_phone(data.get('phone', ''))
     email = str(data.get('email', '')).strip().lower()
     password = str(data.get('password', ''))
 
-    if not name or not surname or not re.match(r'^\+998\d{9}$', phone) or not re.match(r'^[^@]+@[^@]+\.[^@]+$', email) or len(password) < 8 or not re.search(r'\d', password):
-        return Response({'ok': False, 'error': 'Некорректные данные регистрации'}, status=400)
+    if not name or not surname:
+        return Response({'ok': False, 'error': 'Введите имя и фамилию'}, status=400)
+    if not PHONE_RE.match(phone):
+        return Response({'ok': False, 'error': 'Телефон должен быть в формате +998901234567'}, status=400)
+    if not EMAIL_RE.match(email):
+        return Response({'ok': False, 'error': 'Некорректный формат Email'}, status=400)
+    if len(password) < 8 or not re.search(r'\d', password):
+        return Response({'ok': False, 'error': 'Пароль: минимум 8 символов и хотя бы одна цифра'}, status=400)
     if UserProfile.objects.filter(phone=phone).exists():
         return Response({'ok': False, 'error': 'Телефон уже зарегистрирован'}, status=409)
     if User.objects.filter(email=email).exists():
         return Response({'ok': False, 'error': 'Email уже зарегистрирован'}, status=409)
 
-    user = User.objects.create_user(username=phone, email=email, password=password, first_name=name)
-    UserProfile.objects.create(user=user, phone=phone, surname=surname)
-    token, _ = Token.objects.get_or_create(user=user)
+    with transaction.atomic():
+        user = User.objects.create_user(username=phone, email=email, password=password, first_name=name)
+        UserProfile.objects.create(user=user, phone=phone, surname=surname)
+        token, _ = Token.objects.get_or_create(user=user)
     return Response({'ok': True, 'token': token.key, 'user': serialize_user(user)}, status=201)
 
 
@@ -206,10 +374,13 @@ def register_view(request):
 def login_view(request):
     login_val = str(request.data.get('login', '')).strip()
     password = str(request.data.get('password', ''))
+    if not login_val or not password:
+        return Response({'ok': False, 'error': 'Введите логин и пароль'}, status=400)
 
     user = User.objects.filter(email__iexact=login_val).first()
     if not user:
-        prof = UserProfile.objects.filter(phone=login_val).select_related('user').first()
+        normalized_phone = _normalize_phone(login_val)
+        prof = UserProfile.objects.filter(phone=normalized_phone).select_related('user').first()
         user = prof.user if prof else User.objects.filter(username=login_val).first()
 
     if not user or not user.check_password(password):
@@ -229,28 +400,49 @@ def me_view(request):
 @permission_classes([IsAuthenticated])
 def profile_update_view(request):
     user = request.user
-    profile, _ = UserProfile.objects.get_or_create(user=user, defaults={'phone': user.username})
+    profile = _get_or_create_profile(user)
     data = request.data
-    if 'name' in data and str(data['name']).strip():
-        user.first_name = str(data['name']).strip()
-    if 'email' in data and re.match(r'^[^@]+@[^@]+\.[^@]+$', str(data['email']).strip()):
-        new_email = str(data['email']).strip().lower()
-        if not User.objects.filter(email=new_email).exclude(id=user.id).exists():
-            user.email = new_email
-    user.save()
+
+    if 'name' in data:
+        name = str(data.get('name', '')).strip()[:80]
+        if not name:
+            return Response({'ok': False, 'error': 'Имя не может быть пустым'}, status=400)
+        user.first_name = name
+
+    if 'email' in data:
+        new_email = str(data.get('email', '')).strip().lower()
+        if not EMAIL_RE.match(new_email):
+            return Response({'ok': False, 'error': 'Некорректный формат Email'}, status=400)
+        if User.objects.filter(email=new_email).exclude(id=user.id).exists():
+            return Response({'ok': False, 'error': 'Email уже используется'}, status=409)
+        user.email = new_email
+
+    if 'phone' in data:
+        new_phone = _normalize_phone(data.get('phone', ''))
+        if not PHONE_RE.match(new_phone):
+            return Response({'ok': False, 'error': 'Телефон должен быть в формате +998901234567'}, status=400)
+        if UserProfile.objects.filter(phone=new_phone).exclude(user=user).exists():
+            return Response({'ok': False, 'error': 'Телефон уже используется'}, status=409)
+        profile.phone = new_phone
 
     if 'surname' in data:
-        profile.surname = str(data['surname']).strip()
-    if 'phone' in data and re.match(r'^\+998\d{9}$', str(data['phone']).strip()):
-        new_phone = str(data['phone']).strip()
-        if not UserProfile.objects.filter(phone=new_phone).exclude(user=user).exists():
-            profile.phone = new_phone
+        profile.surname = str(data.get('surname', '')).strip()[:80]
     if 'gender' in data:
-        profile.gender = str(data['gender'])
+        gender = str(data.get('gender', '')).strip()
+        if gender not in ('', 'male', 'female'):
+            return Response({'ok': False, 'error': 'Некорректное значение пола'}, status=400)
+        profile.gender = gender
     if 'birthdate' in data:
-        profile.birthdate = str(data['birthdate'])
-    if 'addresses' in data and isinstance(data['addresses'], list):
-        profile.addresses = data['addresses']
+        bd = str(data.get('birthdate', '')).strip()[:20]
+        if bd and not re.match(r'^\d{4}-\d{2}-\d{2}$', bd):
+            return Response({'ok': False, 'error': 'Дата рождения должна быть в формате ГГГГ-ММ-ДД'}, status=400)
+        profile.birthdate = bd
+    if 'addresses' in data:
+        if not isinstance(data['addresses'], list):
+            return Response({'ok': False, 'error': 'Некорректный список адресов'}, status=400)
+        profile.addresses = [str(a).strip()[:200] for a in data['addresses'][:10] if str(a).strip()]
+
+    user.save()
     profile.save()
     return Response({'ok': True, 'user': serialize_user(user)})
 
@@ -281,44 +473,54 @@ def logout_view(request):
 @api_view(['PUT'])
 @permission_classes([IsAuthenticated])
 def user_wishlist_view(request):
-    profile, _ = UserProfile.objects.get_or_create(user=request.user, defaults={'phone': request.user.username})
-    ids = [str(x) for x in (request.data.get('items') or [])]
-    valid = list(Product.objects.filter(id__in=ids).values_list('id', flat=True))
+    raw_items = request.data.get('items', [])
+    if not isinstance(raw_items, list):
+        return Response({'ok': False, 'error': 'Ожидается список ID товаров'}, status=400)
+    profile = _get_or_create_profile(request.user)
+    ids = list(dict.fromkeys(str(x) for x in raw_items[:200]))
+    valid = set(Product.objects.filter(id__in=ids).values_list('id', flat=True))
     profile.wishlist = [x for x in ids if x in valid]
-    profile.save()
+    profile.save(update_fields=['wishlist'])
     return Response({'ok': True, 'wishlist': profile.wishlist})
 
 
 @api_view(['PUT'])
 @permission_classes([IsAuthenticated])
 def user_cart_view(request):
-    profile, _ = UserProfile.objects.get_or_create(user=request.user, defaults={'phone': request.user.username})
-    cleaned = []
-    for item in (request.data.get('items') or []):
-        pid = str(item.get('id', ''))
-        qty = max(1, min(99, int(item.get('qty') or 1)))
-        if Product.objects.filter(id=pid).exists():
-            cleaned.append({'id': pid, 'qty': qty, 'variant': str(item.get('variant', ''))})
+    raw_items = request.data.get('items', [])
+    if not isinstance(raw_items, list):
+        return Response({'ok': False, 'error': 'Ожидается список товаров'}, status=400)
+    profile = _get_or_create_profile(request.user)
+    parsed = []
+    for item in raw_items[:100]:
+        if not isinstance(item, dict):
+            continue
+        pid = str(item.get('id', '')).strip()
+        qty = _safe_int(item.get('qty'), 1)
+        if pid and qty is not None:
+            parsed.append((pid, max(1, min(99, qty)), str(item.get('variant', '')).strip()[:120]))
+    valid = set(Product.objects.filter(id__in=[p[0] for p in parsed]).values_list('id', flat=True))
+    cleaned = [{'id': pid, 'qty': qty, 'variant': var} for pid, qty, var in parsed if pid in valid]
     profile.cart = cleaned
-    profile.save()
+    profile.save(update_fields=['cart'])
     return Response({'ok': True, 'cart': cleaned})
 
 
 @api_view(['PUT'])
 @permission_classes([IsAuthenticated])
 def user_state_view(request):
-    profile, _ = UserProfile.objects.get_or_create(user=request.user, defaults={'phone': request.user.username})
+    profile = _get_or_create_profile(request.user)
     data = request.data
     if 'recent' in data and isinstance(data['recent'], list):
-        ids = [str(x) for x in data['recent'][:12]]
+        ids = list(dict.fromkeys(str(x) for x in data['recent'][:12]))
         valid = set(Product.objects.filter(id__in=ids).values_list('id', flat=True))
         profile.recent = [x for x in ids if x in valid]
     if 'compare' in data and isinstance(data['compare'], list):
-        ids = [str(x) for x in data['compare'][:4]]
+        ids = list(dict.fromkeys(str(x) for x in data['compare'][:4]))
         valid = set(Product.objects.filter(id__in=ids).values_list('id', flat=True))
         profile.compare = [x for x in ids if x in valid]
     if 'city' in data and str(data['city']).strip():
-        profile.city = str(data['city']).strip()
+        profile.city = str(data['city']).strip()[:60]
     profile.save()
     return Response({'ok': True, 'user': serialize_user(request.user)})
 
@@ -327,59 +529,94 @@ def user_state_view(request):
 @permission_classes([IsAuthenticated])
 def orders_view(request):
     if request.method == 'GET':
-        qs = Order.objects.filter(user=request.user).prefetch_related('items')
+        qs = Order.objects.filter(user=request.user).select_related('user').prefetch_related('items')
         return Response({'ok': True, 'items': OrderSerializer(qs, many=True).data})
 
-    req_items = request.data.get('items') or []
-    if not req_items:
+    req_items = request.data.get('items')
+    if not isinstance(req_items, list) or not req_items:
         return Response({'ok': False, 'error': 'Корзина пуста'}, status=400)
 
-    profile, _ = UserProfile.objects.get_or_create(user=request.user, defaults={'phone': request.user.username})
     promo_code = str(request.data.get('promoCode') or '').strip().upper() or None
     delivery_type = 'courier' if request.data.get('deliveryType') == 'courier' else 'pvz'
-    city = str(request.data.get('city') or 'Ташкент').strip()
-    pickup_point = str(request.data.get('pickupPoint') or f'{city} — ПВЗ').strip()
+    city = str(request.data.get('city') or 'Ташкент').strip()[:60] or 'Ташкент'
+    pickup_point = str(request.data.get('pickupPoint') or f'{city} — ПВЗ').strip()[:180]
     payment_method = str(request.data.get('paymentMethod') or 'card').strip()
+    if payment_method not in VALID_PAYMENT_METHODS:
+        payment_method = 'card'
     use_bonus = bool(request.data.get('useBonus'))
 
     with transaction.atomic():
+        profile = UserProfile.objects.select_for_update().get_or_create(
+            user=request.user, defaults={'phone': request.user.username}
+        )[0]
         subtotal = 0
         resolved = []
-        for ri in req_items:
-            p = Product.objects.select_for_update().filter(id=ri.get('id')).first()
-            if p:
-                qty = max(1, min(99, int(ri.get('qty') or 1)))
-                subtotal += p.price * qty
-                resolved.append((p, qty, str(ri.get('variant') or '').strip()))
-                p.stock = max(0, p.stock - qty)
-                p.save()
-                p.seller.orders += 1
-                p.seller.save()
+        seller_ids = set()
 
-        if not resolved:
-            return Response({'ok': False, 'error': 'Товары не найдены'}, status=400)
+        for ri in req_items:
+            if not isinstance(ri, dict):
+                transaction.set_rollback(True)
+                return Response({'ok': False, 'error': 'Некорректная позиция заказа'}, status=400)
+            qty = _safe_int(ri.get('qty'), None)
+            if qty is None or qty < 1 or qty > 99:
+                transaction.set_rollback(True)
+                return Response({'ok': False, 'error': 'Некорректное количество товара'}, status=400)
+            p = Product.objects.select_for_update().select_related('seller').filter(id=str(ri.get('id', ''))).first()
+            if not p:
+                transaction.set_rollback(True)
+                return Response({'ok': False, 'error': 'Один из товаров не найден'}, status=400)
+            if p.stock < qty:
+                transaction.set_rollback(True)
+                return Response(
+                    {'ok': False, 'error': f'Недостаточно на складе: {p.name} (доступно {p.stock} шт.)'},
+                    status=400,
+                )
+            subtotal += p.price * qty
+            resolved.append((p, qty, str(ri.get('variant') or '').strip()[:120]))
 
         discount = 0
         applied_promo = None
         if promo_code:
             pr = PromoCode.objects.filter(code=promo_code, active=True).first()
-            if pr and subtotal >= pr.min_order:
-                is_new_ok = (not pr.new_only) or ((timezone.now() - request.user.date_joined).days < 30)
-                if is_new_ok:
-                    discount = round(subtotal * pr.value / 100) if pr.promo_type == 'percent' else min(subtotal, pr.value)
-                    applied_promo = pr.code
+            if not pr:
+                transaction.set_rollback(True)
+                return Response({'ok': False, 'error': f'Промокод {promo_code} не найден или неактивен'}, status=400)
+            if subtotal < pr.min_order:
+                transaction.set_rollback(True)
+                return Response(
+                    {'ok': False, 'error': f'Минимальная сумма для {pr.code}: {pr.min_order} сум'},
+                    status=400,
+                )
+            if pr.new_only and (timezone.now() - request.user.date_joined).days >= 30:
+                transaction.set_rollback(True)
+                return Response({'ok': False, 'error': f'Промокод {pr.code} только для новых аккаунтов'}, status=400)
+            discount = round(subtotal * pr.value / 100) if pr.promo_type == 'percent' else min(subtotal, pr.value)
+            applied_promo = pr.code
+
+        # Commit stock deductions and seller order increments only after all validation succeeds
+        for p, qty, _ in resolved:
+            p.stock -= qty
+            p.save(update_fields=['stock'])
+            seller_ids.add(p.seller_id)
+
+        if seller_ids:
+            Seller.objects.filter(id__in=seller_ids).update(orders=F('orders') + 1)
 
         delivery_fee = 25000 if (delivery_type == 'courier' and subtotal < 500000) else 0
         after_promo = max(0, subtotal - discount)
-        bonus_used = min(profile.bonus, round(after_promo * 0.5)) if (use_bonus and profile.bonus > 0 and after_promo > 0) else 0
+        bonus_used = (
+            min(profile.bonus, round(after_promo * 0.5))
+            if (use_bonus and profile.bonus > 0 and after_promo > 0)
+            else 0
+        )
         total = max(0, after_promo - bonus_used + delivery_fee)
         earned_bonus = round(total * 0.02)
         profile.bonus = max(0, profile.bonus - bonus_used + earned_bonus)
-        profile.save()
+        profile.save(update_fields=['bonus'])
 
         code_num = random.randint(100000, 999999)
         pickup_code = f"{str(code_num)[:3]}-{str(code_num)[3:]}"
-        oid = f"BS-{int(time.time()):X}"
+        oid = f"ZQ-{int(time.time()):X}-{uuid.uuid4().hex[:4].upper()}"
         order = Order.objects.create(
             id=oid,
             pickup_code=pickup_code,
@@ -397,10 +634,10 @@ def orders_view(request):
             total=total,
             promo_code=applied_promo,
         )
-        for p, qty, var in resolved:
-            OrderItem.objects.create(
-                order=order, product=p, seller=p.seller, name=p.name, price=p.price, qty=qty, variant=var
-            )
+        OrderItem.objects.bulk_create([
+            OrderItem(order=order, product=p, seller=p.seller, name=p.name, price=p.price, qty=qty, variant=var)
+            for p, qty, var in resolved
+        ])
 
     return Response({'ok': True, 'order': OrderSerializer(order).data, 'bonus': profile.bonus}, status=201)
 
@@ -408,14 +645,17 @@ def orders_view(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def order_cancel_view(request, order_id):
-    order = Order.objects.filter(id=order_id, user=request.user).first()
-    if not order:
-        return Response({'ok': False, 'error': 'Заказ не найден'}, status=404)
-    if order.status != 'processing':
-        return Response({'ok': False, 'error': 'Нельзя отменить этот заказ'}, status=400)
-    order.status = 'cancelled'
-    order.save()
-    return Response({'ok': True, 'order': OrderSerializer(order).data})
+    with transaction.atomic():
+        order = Order.objects.select_for_update().select_related('user').filter(id=order_id, user=request.user).first()
+        if not order:
+            return Response({'ok': False, 'error': 'Заказ не найден'}, status=404)
+        if order.status != 'processing':
+            return Response({'ok': False, 'error': 'Можно отменить только заказ в обработке'}, status=400)
+        order.status = 'cancelled'
+        order.save(update_fields=['status'])
+        _restore_cancelled_order(order)
+        profile = _get_or_create_profile(request.user)
+    return Response({'ok': True, 'order': OrderSerializer(order).data, 'bonus': profile.bonus})
 
 
 @api_view(['GET'])
@@ -424,7 +664,12 @@ def seller_orders_view(request):
     seller = getattr(request.user, 'shop', None)
     if not seller:
         return Response({'ok': False, 'error': 'Требуется аккаунт продавца'}, status=403)
-    orders = Order.objects.filter(items__seller=seller).distinct().prefetch_related('items')
+    orders = (
+        Order.objects.filter(items__seller=seller)
+        .select_related('user')
+        .distinct()
+        .prefetch_related('items')
+    )
     return Response({'ok': True, 'items': OrderSerializer(orders, many=True).data})
 
 
@@ -434,52 +679,83 @@ def seller_order_status_view(request, order_id):
     seller = getattr(request.user, 'shop', None)
     if not seller:
         return Response({'ok': False, 'error': 'Требуется аккаунт продавца'}, status=403)
-    order = Order.objects.filter(id=order_id, items__seller=seller).distinct().first()
+    order = Order.objects.select_related('user').filter(id=order_id, items__seller=seller).distinct().first()
     if not order:
         return Response({'ok': False, 'error': 'Заказ не найден'}, status=404)
+    if order.status == 'cancelled':
+        return Response({'ok': False, 'error': 'Нельзя изменить статус отменённого заказа'}, status=400)
     st = str(request.data.get('status', ''))
     if st not in ('processing', 'shipping', 'delivered'):
         return Response({'ok': False, 'error': 'Некорректный статус'}, status=400)
     order.status = st
-    order.save()
+    order.save(update_fields=['status'])
     return Response({'ok': True, 'order': OrderSerializer(order).data})
 
 
 @api_view(['GET', 'POST'])
 def reviews_view(request):
     if request.method == 'GET':
-        pid = request.GET.get('productId', '')
+        pid = request.GET.get('productId', '').strip()
+        if not pid:
+            return Response({'ok': False, 'error': 'Укажите productId'}, status=400)
         qs = Review.objects.filter(product_id=pid)
         return Response({'ok': True, 'items': ReviewSerializer(qs, many=True).data})
 
     if not request.user.is_authenticated:
         return Response({'ok': False, 'error': 'Требуется авторизация'}, status=401)
-    pid = str(request.data.get('productId', ''))
+    pid = str(request.data.get('productId', '')).strip()
     text = str(request.data.get('text', '')).strip()
-    stars = max(1, min(5, int(request.data.get('stars') or 5)))
-    prod = Product.objects.filter(id=pid).first()
-    if not prod or not text:
-        return Response({'ok': False, 'error': 'Укажите товар и текст отзыва'}, status=400)
-    rev = Review.objects.create(
-        product=prod, user=request.user, author=request.user.first_name or request.user.username, stars=stars, text=text
-    )
-    return Response({'ok': True, 'review': ReviewSerializer(rev).data}, status=201)
+    stars = _safe_int(request.data.get('stars'), None)
+    if stars is None:
+        stars = _safe_int(request.data.get('rating'), 5)
+    if stars is None or stars < 1 or stars > 5:
+        return Response({'ok': False, 'error': 'Оценка должна быть от 1 до 5'}, status=400)
+    if not text or len(text) > 1500:
+        return Response({'ok': False, 'error': 'Текст отзыва обязателен (до 1500 символов)'}, status=400)
+
+    with transaction.atomic():
+        prod = Product.objects.select_for_update().filter(id=pid).first()
+        if not prod:
+            return Response({'ok': False, 'error': 'Товар не найден'}, status=404)
+        rev = Review.objects.create(
+            product=prod,
+            user=request.user,
+            author=request.user.first_name or request.user.username,
+            stars=stars,
+            text=text,
+        )
+        old_count = prod.reviews_count or 0
+        new_count = old_count + 1
+        prod.rating = round(((prod.rating or 5.0) * old_count + stars) / new_count, 1)
+        prod.reviews_count = new_count
+        prod.save(update_fields=['rating', 'reviews_count'])
+
+    return Response({
+        'ok': True,
+        'review': ReviewSerializer(rev).data,
+        'productRating': prod.rating,
+        'productReviewsCount': prod.reviews_count,
+    }, status=201)
 
 
 @api_view(['GET', 'POST'])
 def questions_view(request):
     if request.method == 'GET':
-        pid = request.GET.get('productId', '')
+        pid = request.GET.get('productId', '').strip()
+        if not pid:
+            return Response({'ok': False, 'error': 'Укажите productId'}, status=400)
         qs = Question.objects.filter(product_id=pid)
         return Response({'ok': True, 'items': QuestionSerializer(qs, many=True).data})
 
     if not request.user.is_authenticated:
         return Response({'ok': False, 'error': 'Требуется авторизация'}, status=401)
-    pid = str(request.data.get('productId', ''))
+    pid = str(request.data.get('productId', '')).strip()
     text = str(request.data.get('text', '')).strip()
+    if not text or len(text) > 1000:
+        return Response({'ok': False, 'error': 'Введите вопрос (до 1000 символов)'}, status=400)
     prod = Product.objects.filter(id=pid).first()
-    if not prod or not text:
-        return Response({'ok': False, 'error': 'Введите вопрос'}, status=400)
+    if not prod:
+        return Response({'ok': False, 'error': 'Товар не найден'}, status=404)
     q = Question.objects.create(
         product=prod, user=request.user, author=request.user.first_name or request.user.username, text=text
     )
@@ -489,12 +765,17 @@ def questions_view(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def question_answer_view(request, q_id):
-    q = Question.objects.filter(id=q_id).first()
-    text = str(request.data.get('text', '')).strip()
-    if not q or not text:
-        return Response({'ok': False, 'error': 'Вопрос не найден или пустой ответ'}, status=400)
+    q = Question.objects.select_related('product').filter(id=q_id).first()
+    if not q:
+        return Response({'ok': False, 'error': 'Вопрос не найден'}, status=404)
     seller = getattr(request.user, 'shop', None)
-    q.answer_author = seller.name if seller else (request.user.first_name or 'Продавец')
+    is_owner = bool(seller and seller.id == q.product.seller_id)
+    if not (is_owner or _is_admin_user(request.user)):
+        return Response({'ok': False, 'error': 'Отвечать может только продавец товара или администратор'}, status=403)
+    text = str(request.data.get('text', '')).strip()
+    if not text or len(text) > 1500:
+        return Response({'ok': False, 'error': 'Введите ответ (до 1500 символов)'}, status=400)
+    q.answer_author = seller.name if is_owner else (request.user.first_name or 'Администрация')
     q.answer_text = text
     q.answer_date = timezone.now().strftime('%d.%m.%Y')
     q.save()
@@ -505,13 +786,22 @@ def question_answer_view(request, q_id):
 @permission_classes([IsAuthenticated])
 def upload_view(request):
     data_url = str(request.data.get('dataUrl', ''))
-    m = re.match(r'^data:image/(png|jpeg|jpg|webp);base64,(.+)$', data_url)
+    m = re.match(r'^data:image/(png|jpeg|jpg|webp);base64,(.+)$', data_url, re.DOTALL)
     if not m:
         return Response({'ok': False, 'error': 'Поддерживаются только PNG, JPG и WEBP'}, status=400)
     ext = 'jpg' if m.group(1) == 'jpeg' else m.group(1)
-    raw = base64.b64decode(m.group(2))
+    try:
+        raw = base64.b64decode(m.group(2), validate=True)
+    except (binascii.Error, ValueError):
+        return Response({'ok': False, 'error': 'Некорректные данные изображения'}, status=400)
     if len(raw) > 1572864:
         return Response({'ok': False, 'error': 'Файл слишком большой (макс 1.5 МБ)'}, status=400)
+    try:
+        with Image.open(io.BytesIO(raw)) as img:
+            img.verify()
+    except (UnidentifiedImageError, OSError, SyntaxError):
+        return Response({'ok': False, 'error': 'Файл повреждён или не является изображением'}, status=400)
+
     media_dir = Path(settings.MEDIA_ROOT) / 'uploads'
     media_dir.mkdir(parents=True, exist_ok=True)
     fname = f"img-{uuid.uuid4().hex[:12]}.{ext}"
@@ -522,17 +812,18 @@ def upload_view(request):
 @api_view(['GET'])
 @permission_classes([IsAdminRole])
 def admin_overview_view(request):
-    users = [serialize_user(u) for u in User.objects.all().order_by('-date_joined')]
-    orders = Order.objects.all().prefetch_related('items')
+    users_qs = User.objects.all().select_related('profile', 'shop').order_by('-date_joined')
+    users = [serialize_user(u) for u in users_qs]
+    orders = list(Order.objects.all().select_related('user').prefetch_related('items'))
     total_rev = sum(o.total for o in orders if o.status != 'cancelled')
-    active_orders = orders.filter(status__in=['processing', 'shipping']).count()
+    active_orders = sum(1 for o in orders if o.status in ('processing', 'shipping'))
     return Response({
         'ok': True,
         'stats': {
-            'usersCount': User.objects.count(),
+            'usersCount': len(users),
             'sellersCount': Seller.objects.count(),
             'productsCount': Product.objects.count(),
-            'ordersCount': orders.count(),
+            'ordersCount': len(orders),
             'activeOrders': active_orders,
             'totalRevenue': total_rev,
         },
@@ -548,14 +839,29 @@ def admin_overview_view(request):
 @permission_classes([IsAdminRole])
 def admin_promos_view(request):
     code = str(request.data.get('code', '')).strip().upper()
-    ptype = 'fixed' if request.data.get('type') == 'fixed' else 'percent'
-    val = int(request.data.get('value') or 0)
-    min_ord = max(0, int(request.data.get('minOrder') or 0))
-    if not re.match(r'^[A-Z0-9_-]{3,24}$', code) or val <= 0:
-        return Response({'ok': False, 'error': 'Некорректный промокод'}, status=400)
-    desc = f"Скидка {val}%" if ptype == 'percent' else f"Скидка {val} сум"
+    raw_type = str(request.data.get('type', 'percent')).strip()
+    ptype = 'fixed' if raw_type == 'fixed' else 'percent'
+    val = _safe_int(request.data.get('value'), None)
+    if val is None:
+        val = _safe_int(request.data.get('val'), 0)
+    min_ord = _safe_int(request.data.get('minOrder'), None)
+    if min_ord is None:
+        min_ord = _safe_int(request.data.get('minSum'), 0)
+    new_only = bool(request.data.get('newOnly', False))
+
+    if not re.match(r'^[A-Z0-9_-]{3,24}$', code) or val is None or val <= 0:
+        return Response({'ok': False, 'error': 'Некорректный промокод или значение'}, status=400)
+    if ptype == 'percent' and val > 100:
+        return Response({'ok': False, 'error': 'Процентная скидка не может превышать 100%'}, status=400)
+    if min_ord is None or min_ord < 0:
+        return Response({'ok': False, 'error': 'Некорректная минимальная сумма'}, status=400)
+
+    desc = str(request.data.get('desc', '')).strip()[:200] or (
+        f"Скидка {val}%" if ptype == 'percent' else f"Скидка {val} сум"
+    )
     PromoCode.objects.update_or_create(
-        code=code, defaults={'promo_type': ptype, 'value': val, 'min_order': min_ord, 'active': True, 'desc': desc}
+        code=code,
+        defaults={'promo_type': ptype, 'value': val, 'min_order': min_ord, 'new_only': new_only, 'active': True, 'desc': desc},
     )
     return Response({'ok': True, 'promos': PromoSerializer(PromoCode.objects.all(), many=True).data}, status=201)
 
@@ -563,7 +869,9 @@ def admin_promos_view(request):
 @api_view(['DELETE'])
 @permission_classes([IsAdminRole])
 def admin_promo_delete_view(request, code):
-    PromoCode.objects.filter(code=code.upper()).delete()
+    deleted, _ = PromoCode.objects.filter(code=code.upper()).delete()
+    if not deleted:
+        return Response({'ok': False, 'error': 'Промокод не найден'}, status=404)
     return Response({'ok': True, 'promos': PromoSerializer(PromoCode.objects.all(), many=True).data})
 
 
@@ -573,29 +881,41 @@ def admin_product_badge_view(request, prod_id):
     prod = Product.objects.filter(id=prod_id).first()
     if not prod:
         return Response({'ok': False, 'error': 'Товар не найден'}, status=404)
-    prod.badge = request.data.get('badge') or None
-    prod.save()
+    badge = request.data.get('badge') or None
+    if badge and badge not in VALID_BADGES:
+        return Response({'ok': False, 'error': 'Недопустимый бейдж'}, status=400)
+    prod.badge = badge
+    prod.save(update_fields=['badge'])
     return Response({'ok': True, 'product': ProductSerializer(prod).data})
 
 
 @api_view(['DELETE'])
 @permission_classes([IsAdminRole])
 def admin_product_delete_view(request, prod_id):
-    Product.objects.filter(id=prod_id).delete()
+    deleted, _ = Product.objects.filter(id=prod_id).delete()
+    if not deleted:
+        return Response({'ok': False, 'error': 'Товар не найден'}, status=404)
     return Response({'ok': True})
 
 
 @api_view(['POST'])
 @permission_classes([IsAdminRole])
 def admin_order_status_view(request, order_id):
-    order = Order.objects.filter(id=order_id).first()
-    if not order:
-        return Response({'ok': False, 'error': 'Заказ не найден'}, status=404)
     st = str(request.data.get('status', ''))
     if st not in ('processing', 'shipping', 'delivered', 'cancelled'):
         return Response({'ok': False, 'error': 'Некорректный статус'}, status=400)
-    order.status = st
-    order.save()
+    with transaction.atomic():
+        order = Order.objects.select_for_update().select_related('user').filter(id=order_id).first()
+        if not order:
+            return Response({'ok': False, 'error': 'Заказ не найден'}, status=404)
+        prev_status = order.status
+        if prev_status != st:
+            order.status = st
+            order.save(update_fields=['status'])
+            if prev_status != 'cancelled' and st == 'cancelled':
+                _restore_cancelled_order(order)
+            elif prev_status == 'cancelled' and st != 'cancelled':
+                _reapply_uncancelled_order(order)
     return Response({'ok': True, 'order': OrderSerializer(order).data})
 
 
@@ -608,7 +928,9 @@ def admin_user_role_view(request, user_id):
     if not target:
         return Response({'ok': False, 'error': 'Пользователь не найден'}, status=404)
     new_role = 'admin' if request.data.get('role') == 'admin' else 'user'
-    prof, _ = UserProfile.objects.get_or_create(user=target, defaults={'phone': target.username})
+    if target.is_staff and new_role != 'admin':
+        return Response({'ok': False, 'error': 'Нельзя снять права у суперпользователя Django'}, status=400)
+    prof = _get_or_create_profile(target)
     prof.role = new_role
-    prof.save()
+    prof.save(update_fields=['role'])
     return Response({'ok': True, 'user': serialize_user(target)})

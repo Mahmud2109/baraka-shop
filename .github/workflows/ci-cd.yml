@@ -1,0 +1,160 @@
+name: Zilqa CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: zilqa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-test:
+    name: Backend Checks & Tests (Django)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Django system checks
+        run: python manage.py check
+
+      - name: Verify no missing migrations
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run API test suite
+        run: python manage.py test marketplace --verbosity=2
+
+  frontend-build:
+    name: Frontend Build (React + Vite)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Upload built frontend artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 7
+
+  deploy:
+    name: Deploy to Production VPS
+    needs: [backend-test, frontend-build]
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://birklik.uz
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download frontend build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+
+      - name: Check required deploy secrets
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ] || [ -z "$VPS_SSH_KEY" ]; then
+            echo "::error::Missing VPS_HOST, VPS_USER, or VPS_SSH_KEY repository secret. Add them under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Package release archive
+        run: |
+          tar -czf /tmp/zilqa_ci_release.tar.gz \
+            --exclude='backend/venv' \
+            --exclude='backend/.venv' \
+            --exclude='backend/db.sqlite3' \
+            --exclude='backend/media' \
+            --exclude='backend/staticfiles' \
+            --exclude='backend/.env' \
+            --exclude='**/__pycache__' \
+            --exclude='*.pyc' \
+            backend frontend/dist
+
+      - name: Configure SSH key
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+      - name: Upload release & deploy on VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          scp -i ~/.ssh/deploy_key /tmp/zilqa_ci_release.tar.gz "$VPS_USER@$VPS_HOST:/tmp/zilqa_ci_release.tar.gz"
+          ssh -i ~/.ssh/deploy_key "$VPS_USER@$VPS_HOST" bash -s <<'EOF'
+            set -euo pipefail
+            mkdir -p /opt/zilqa
+            # Clean previous frontend build assets while preserving backend db, media, and .env
+            rm -rf /opt/zilqa/frontend/dist
+            tar -xzf /tmp/zilqa_ci_release.tar.gz -C /opt/zilqa
+            rm -f /tmp/zilqa_ci_release.tar.gz
+
+            cd /opt/zilqa/backend
+            set -a; source .env; set +a
+            .venv/bin/pip install -q -r requirements.txt
+            .venv/bin/python manage.py migrate --noinput
+            .venv/bin/python manage.py collectstatic --noinput
+
+            systemctl restart zilqa-backend
+            nginx -t && systemctl reload nginx
+
+            sleep 2
+            curl -sf http://127.0.0.1/api/health
+            echo ""
+            echo "Deploy completed cleanly!"
+          EOF
+
+      - name: Cleanup local SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key /tmp/zilqa_ci_release.tar.gz

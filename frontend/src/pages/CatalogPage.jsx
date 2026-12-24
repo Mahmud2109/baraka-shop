@@ -12,6 +12,7 @@ import {
   Link,
   MenuItem,
   Select,
+  Skeleton,
   Stack,
   TextField,
   Typography,
@@ -22,7 +23,7 @@ import ProductCard from '../components/ProductCard';
 
 export function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { products, t, getCatLabel } = useStore();
+  const { products, loading, t, getCatLabel } = useStore();
 
   const cat = searchParams.get('cat') || '';
   const sub = searchParams.get('sub') || '';
@@ -39,6 +40,13 @@ export function CatalogPage() {
     setSearchParams(next);
   };
 
+  const resetAll = () => {
+    setMinPrice('');
+    setMaxPrice('');
+    setSortBy('popular');
+    updateFilter('', '', '');
+  };
+
   const filtered = useMemo(() => {
     const ql = q.trim().toLowerCase();
     const min = minPrice ? Number(minPrice) : 0;
@@ -46,9 +54,9 @@ export function CatalogPage() {
 
     const list = products.filter((p) => {
       if (cat && p.cat !== cat) return false;
-      if (sub && p.sub !== sub) return false;
+      if (sub && p.subcat !== sub) return false;
       if (p.price < min || p.price > max) return false;
-      if (ql && !`${p.title} ${p.cat} ${p.sub} ${p.brand} ${p.desc}`.toLowerCase().includes(ql)) {
+      if (ql && !`${p.name} ${p.desc || ''} ${p.cat} ${p.subcat}`.toLowerCase().includes(ql)) {
         return false;
       }
       return true;
@@ -57,6 +65,10 @@ export function CatalogPage() {
     if (sortBy === 'price_asc') return [...list].sort((a, b) => a.price - b.price);
     if (sortBy === 'price_desc') return [...list].sort((a, b) => b.price - a.price);
     if (sortBy === 'rating') return [...list].sort((a, b) => (b.rating || 0) - (a.rating || 0));
+    if (sortBy === 'discount') {
+      const pct = (p) => (p.oldPrice && p.oldPrice > p.price ? (p.oldPrice - p.price) / p.oldPrice : 0);
+      return [...list].sort((a, b) => pct(b) - pct(a));
+    }
     return list;
   }, [products, cat, sub, q, sortBy, minPrice, maxPrice]);
 
@@ -74,6 +86,12 @@ export function CatalogPage() {
         )}
         {sub && <Typography color="text.primary">{sub}</Typography>}
       </Breadcrumbs>
+
+      {q && (
+        <Typography variant="h6" fontWeight={700} mb={2}>
+          Поиск: «{q}»
+        </Typography>
+      )}
 
       {/* Category Chips */}
       <Stack direction="row" spacing={1} flexWrap="wrap" gap={1} mb={2}>
@@ -117,7 +135,7 @@ export function CatalogPage() {
 
       {/* Filter & Sort Controls */}
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} justifyContent="space-between" mb={3}>
-        <Stack direction="row" spacing={1.5} alignItems="center">
+        <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" gap={1}>
           <TextField
             size="small"
             type="number"
@@ -135,14 +153,7 @@ export function CatalogPage() {
             sx={{ width: 130 }}
           />
           {(cat || sub || q || minPrice || maxPrice) && (
-            <Button
-              size="small"
-              onClick={() => {
-                setMinPrice('');
-                setMaxPrice('');
-                updateFilter('', '', '');
-              }}
-            >
+            <Button size="small" onClick={resetAll}>
               Сбросить
             </Button>
           )}
@@ -152,24 +163,36 @@ export function CatalogPage() {
           <Typography variant="body2" color="text.secondary">
             Найдено: {filtered.length}
           </Typography>
-          <FormControl size="small" sx={{ minWidth: 180 }}>
+          <FormControl size="small" sx={{ minWidth: 190 }}>
             <InputLabel>Сортировка</InputLabel>
             <Select value={sortBy} label="Сортировка" onChange={(e) => setSortBy(e.target.value)}>
               <MenuItem value="popular">По популярности</MenuItem>
               <MenuItem value="price_asc">Сначала дешевле</MenuItem>
               <MenuItem value="price_desc">Сначала дороже</MenuItem>
               <MenuItem value="rating">По рейтингу</MenuItem>
+              <MenuItem value="discount">По скидке</MenuItem>
             </Select>
           </FormControl>
         </Stack>
       </Stack>
 
-      {filtered.length === 0 ? (
+      {loading && products.length === 0 ? (
+        <Grid container spacing={2}>
+          {Array.from({ length: 10 }).map((_, i) => (
+            <Grid item xs={6} sm={4} md={3} lg={2.4} key={i}>
+              <Skeleton variant="rectangular" height={360} />
+            </Grid>
+          ))}
+        </Grid>
+      ) : filtered.length === 0 ? (
         <Box textAlign="center" py={8}>
           <Typography variant="h6" gutterBottom>
             Ничего не найдено
           </Typography>
-          <Button variant="contained" onClick={() => updateFilter('', '', '')}>
+          <Typography color="text.secondary" mb={2.5}>
+            Попробуйте изменить запрос или сбросить фильтры.
+          </Typography>
+          <Button variant="contained" onClick={resetAll}>
             Показать все товары
           </Button>
         </Box>

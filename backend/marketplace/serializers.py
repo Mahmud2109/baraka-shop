@@ -54,7 +54,7 @@ class ProductSerializer(serializers.ModelSerializer):
     class Meta:
         model = Product
         fields = [
-            'id', 'name', 'cat', 'subcat', 'price', 'oldPrice',
+            'id', 'name', 'desc', 'cat', 'subcat', 'price', 'oldPrice',
             'rating', 'reviews', 'img', 'imgs', 'bg', 'sellerId', 'badge', 'stock',
         ]
 
@@ -72,6 +72,8 @@ class PromoSerializer(serializers.ModelSerializer):
 class OrderSerializer(serializers.ModelSerializer):
     pickupCode = serializers.CharField(source='pickup_code')
     userId = serializers.CharField(source='user_id')
+    userEmail = serializers.CharField(source='user.email', read_only=True)
+    userName = serializers.SerializerMethodField()
     date = serializers.DateTimeField(source='created_at', format='%Y-%m-%dT%H:%M:%SZ')
     bonusUsed = serializers.IntegerField(source='bonus_used')
     earnedBonus = serializers.IntegerField(source='earned_bonus')
@@ -85,10 +87,13 @@ class OrderSerializer(serializers.ModelSerializer):
     class Meta:
         model = Order
         fields = [
-            'id', 'pickupCode', 'userId', 'date', 'status', 'items',
+            'id', 'pickupCode', 'userId', 'userEmail', 'userName', 'date', 'status', 'items',
             'subtotal', 'discount', 'bonusUsed', 'earnedBonus', 'deliveryFee',
             'deliveryType', 'city', 'pickupPoint', 'paymentMethod', 'total', 'promoCode',
         ]
+
+    def get_userName(self, obj):
+        return obj.user.first_name or obj.user.username
 
     def get_items(self, obj):
         return [

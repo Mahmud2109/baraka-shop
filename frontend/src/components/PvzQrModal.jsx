@@ -21,7 +21,7 @@ export default function PvzQrModal() {
   }
 
   return (
-    <Dialog open={Boolean(qrOrder)} onClose={() => setQrOrder(null)} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
+    <Dialog open={Boolean(qrOrder)} onClose={() => setQrOrder(null)} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: '14px' } }}>
       <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700 }}>
         Получение в ПВЗ
         <IconButton size="small" onClick={() => setQrOrder(null)}><CloseIcon /></IconButton>
@@ -30,7 +30,7 @@ export default function PvzQrModal() {
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
           {qrOrder.pickupPoint || 'Пункт выдачи заказов'}
         </Typography>
-        <Box sx={{ display: 'inline-block', bgcolor: '#fff', p: 1.5, borderRadius: 2.5, boxShadow: '0 4px 16px rgba(18,19,22,0.08)' }}>
+        <Box sx={{ display: 'inline-block', bgcolor: '#fff', p: 1.5, borderRadius: '10px' }}>
           <svg width="146" height="146" viewBox="0 0 146 146">{cells}</svg>
         </Box>
         <Typography variant="h4" color="primary" sx={{ fontWeight: 700, letterSpacing: '3px', mt: 1.5 }}>
