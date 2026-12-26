@@ -128,7 +128,7 @@ export function HomePage() {
       {/* Visual Categories */}
       <ScrollReveal y={16} sx={{ height: 'auto' }}>
         <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
-          <Typography variant="h5" fontWeight={700}>
+          <Typography variant="h5" component="h2" fontWeight={700}>
             {t('catsTitle')}
           </Typography>
           <Button endIcon={<ArrowForwardIcon />} onClick={() => navigate('/catalog')}>
@@ -166,6 +166,10 @@ export function HomePage() {
                   component="img"
                   src={c.img}
                   alt={getCatLabel(c.name)}
+                  width={280}
+                  height={162}
+                  loading="lazy"
+                  decoding="async"
                   sx={{
                     width: '100%',
                     height: '100%',
@@ -229,7 +233,7 @@ export function HomePage() {
           mb={2.5}
         >
           <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" gap={1}>
-            <Typography variant="h5" fontWeight={700}>
+            <Typography variant="h5" component="h2" fontWeight={700}>
               {t('popularTitle')}
             </Typography>
             <Stack direction="row" spacing={0.75} flexWrap="wrap" gap={0.5}>
@@ -377,7 +381,7 @@ export function HomePage() {
       {recentProducts.length > 0 && (
         <Box mt={4}>
           <ScrollReveal y={16} sx={{ height: 'auto' }}>
-            <Typography variant="h6" fontWeight={600} mb={2}>
+            <Typography variant="h6" component="h2" fontWeight={600} mb={2}>
               {t('recentTitle')}
             </Typography>
           </ScrollReveal>

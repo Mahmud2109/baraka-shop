@@ -62,7 +62,10 @@ export default function ProductCard({ product }) {
           component="img"
           src={product.img || 'https://placehold.co/400x400?text=Birklik'}
           alt={product.name}
+          width={400}
+          height={408}
           loading="lazy"
+          decoding="async"
           sx={{
             width: '100%',
             height: '100%',
@@ -207,8 +210,8 @@ export default function ProductCard({ product }) {
           {product.oldPrice > product.price && (
             <Typography
               variant="caption"
-              color="text.disabled"
-              sx={{ textDecoration: 'line-through', fontSize: 12, fontVariantNumeric: 'tabular-nums' }}
+              color="text.secondary"
+              sx={{ textDecoration: 'line-through', fontSize: 12, fontVariantNumeric: 'tabular-nums', opacity: 0.8 }}
             >
               {fmtPrice(product.oldPrice)}
             </Typography>
@@ -217,6 +220,7 @@ export default function ProductCard({ product }) {
 
         <Typography
           variant="body2"
+          component="h3"
           sx={{
             fontWeight: 600,
             fontSize: 14,
@@ -255,7 +259,7 @@ export default function ProductCard({ product }) {
             <Typography variant="caption" sx={{ fontWeight: 600, fontSize: 12.5, color: 'text.primary' }}>
               {product.rating}
             </Typography>
-            <Typography variant="caption" sx={{ fontSize: 11.5, color: 'text.disabled', ml: 0.25 }}>
+            <Typography variant="caption" color="text.secondary" sx={{ fontSize: 11.5, ml: 0.25 }}>
               ({product.reviews})
             </Typography>
           </Box>

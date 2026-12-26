@@ -9,23 +9,19 @@ export function SplashScreen({ ready }) {
   const [exiting, setExiting] = useState(false);
 
   useEffect(() => {
-    const minTimer = setTimeout(() => {
-      if (ready) {
-        setExiting(true);
-      }
-    }, 450);
+    if (ready) {
+      setExiting(true);
+      return undefined;
+    }
     const maxTimer = setTimeout(() => {
       setExiting(true);
-    }, 1500);
-    return () => {
-      clearTimeout(minTimer);
-      clearTimeout(maxTimer);
-    };
+    }, 550);
+    return () => clearTimeout(maxTimer);
   }, [ready]);
 
   useEffect(() => {
     if (!exiting) return undefined;
-    const hideTimer = setTimeout(() => setVisible(false), 380);
+    const hideTimer = setTimeout(() => setVisible(false), 220);
     return () => clearTimeout(hideTimer);
   }, [exiting]);
 
@@ -35,7 +31,9 @@ export function SplashScreen({ ready }) {
 
   return (
     <Box
-      aria-label="Loading Birklik"
+      role="status"
+      aria-live="polite"
+      aria-label="Загрузка Birklik"
       sx={{
         position: 'fixed',
         inset: 0,
@@ -48,9 +46,9 @@ export function SplashScreen({ ready }) {
         bgcolor: 'background.default',
         backgroundImage: `radial-gradient(circle at 50% 42%, ${alpha(primary, 0.14)} 0%, transparent 62%)`,
         opacity: exiting ? 0 : 1,
-        transform: exiting ? 'scale(1.03)' : 'scale(1)',
+        transform: exiting ? 'scale(1.02)' : 'scale(1)',
         pointerEvents: exiting ? 'none' : 'auto',
-        transition: 'opacity 0.36s cubic-bezier(.4,0,.2,1), transform 0.36s cubic-bezier(.4,0,.2,1)',
+        transition: 'opacity 0.2s cubic-bezier(.4,0,.2,1), transform 0.2s cubic-bezier(.4,0,.2,1)',
       }}
     >
       <Box

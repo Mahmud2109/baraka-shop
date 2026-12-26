@@ -39,7 +39,13 @@ export function Footer() {
           </Grid>
 
           <Grid item xs={6} md={2}>
-            <Typography variant="subtitle2" fontWeight={700} gutterBottom sx={{ color: 'primary.main' }}>
+            <Typography
+              variant="subtitle2"
+              component="h2"
+              fontWeight={700}
+              gutterBottom
+              sx={{ color: (theme) => (theme.palette.mode === 'dark' ? 'primary.main' : 'primary.dark') }}
+            >
               Покупателям
             </Typography>
             <Stack spacing={1} mt={1}>
@@ -59,7 +65,13 @@ export function Footer() {
           </Grid>
 
           <Grid item xs={6} md={3}>
-            <Typography variant="subtitle2" fontWeight={700} gutterBottom sx={{ color: 'primary.main' }}>
+            <Typography
+              variant="subtitle2"
+              component="h2"
+              fontWeight={700}
+              gutterBottom
+              sx={{ color: (theme) => (theme.palette.mode === 'dark' ? 'primary.main' : 'primary.dark') }}
+            >
               Продавцам
             </Typography>
             <Stack spacing={1} mt={1}>
@@ -73,7 +85,13 @@ export function Footer() {
           </Grid>
 
           <Grid item xs={12} md={3}>
-            <Typography variant="subtitle2" fontWeight={700} gutterBottom sx={{ color: 'primary.main' }}>
+            <Typography
+              variant="subtitle2"
+              component="h2"
+              fontWeight={700}
+              gutterBottom
+              sx={{ color: (theme) => (theme.palette.mode === 'dark' ? 'primary.main' : 'primary.dark') }}
+            >
               Контакты
             </Typography>
             <Stack spacing={0.6} mt={1}>

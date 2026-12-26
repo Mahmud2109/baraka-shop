@@ -97,7 +97,7 @@ export function CatalogPage() {
       {/* Page Title & Live Count */}
       <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1.5} mb={2.25}>
         <Stack direction="row" alignItems="center" spacing={1.25}>
-          <Typography variant="h5" fontWeight={700}>
+          <Typography variant="h5" component="h1" fontWeight={700}>
             {q ? `Поиск: «${q}»` : cat ? getCatLabel(cat) : t('catalog')}
           </Typography>
           <Chip

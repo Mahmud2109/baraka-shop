@@ -487,10 +487,13 @@ export function Header() {
           {Object.entries(THEME_ACCENTS).map(([key, val]) => (
             <Tooltip key={key} title={val.name}>
               <Box
-                role="button"
+                component="button"
+                type="button"
                 aria-label={val.name}
+                aria-pressed={accent === key}
                 onClick={(e) => setAccent(key, getClickOrigin(e))}
                 sx={{
+                  p: 0,
                   width: 26,
                   height: 26,
                   borderRadius: '50%',
@@ -498,6 +501,11 @@ export function Header() {
                   cursor: 'pointer',
                   border: accent === key ? '3px solid' : '2px solid transparent',
                   borderColor: accent === key ? 'text.primary' : 'transparent',
+                  '&:focus-visible': {
+                    outline: '2px solid',
+                    outlineColor: 'primary.main',
+                    outlineOffset: 2,
+                  },
                 }}
               />
             </Tooltip>

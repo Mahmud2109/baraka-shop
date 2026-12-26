@@ -31,9 +31,9 @@ export function HeroSlider() {
       promoCode: 'BIRKLIK10',
       promoLabel: lang === 'UZ' ? '-10%' : '-10%',
       imgs: [
-        'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80',
-        'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=700&q=80',
-        'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=700&q=80',
+        'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=560&q=78',
+        'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=420&q=75',
+        'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=420&q=75',
       ],
       bg: isDark
         ? `linear-gradient(125deg, ${alpha(primary, 0.28)} 0%, #152236 55%, ${alpha(primary, 0.14)} 100%)`
@@ -48,9 +48,9 @@ export function HeroSlider() {
       promoCode: 'SALE50',
       promoLabel: lang === 'UZ' ? '-50 000' : '-50 000 сум',
       imgs: [
-        'https://images.unsplash.com/photo-1610945415295-d9bbf067e59c?auto=format&fit=crop&w=800&q=80',
-        'https://images.unsplash.com/photo-1507582020474-9a35b7d455d9?auto=format&fit=crop&w=700&q=80',
-        'https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?auto=format&fit=crop&w=700&q=80',
+        'https://images.unsplash.com/photo-1610945415295-d9bbf067e59c?auto=format&fit=crop&w=560&q=78',
+        'https://images.unsplash.com/photo-1507582020474-9a35b7d455d9?auto=format&fit=crop&w=420&q=75',
+        'https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?auto=format&fit=crop&w=420&q=75',
       ],
       bg: isDark
         ? `linear-gradient(125deg, #162B3D 0%, ${alpha(primary, 0.24)} 55%, #122033 100%)`
@@ -65,9 +65,9 @@ export function HeroSlider() {
       promoCode: 'WELCOME15',
       promoLabel: lang === 'UZ' ? '-15%' : '-15% новичкам',
       imgs: [
-        'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=800&q=80',
-        'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=700&q=80',
-        'https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=700&q=80',
+        'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=560&q=78',
+        'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=420&q=75',
+        'https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=420&q=75',
       ],
       bg: isDark
         ? `linear-gradient(125deg, #1E2538 0%, ${alpha('#F59E0B', 0.14)} 55%, ${alpha(primary, 0.22)} 100%)`
@@ -183,6 +183,7 @@ export function HeroSlider() {
           />
           <Typography
             variant="h3"
+            component="h1"
             sx={{
               fontSize: { xs: 24, sm: 30, md: 34 },
               lineHeight: 1.15,
@@ -280,6 +281,11 @@ export function HeroSlider() {
               component="img"
               src={current.imgs[0]}
               alt={current.title}
+              width={400}
+              height={288}
+              loading="eager"
+              decoding="async"
+              fetchPriority={index === 0 ? 'high' : 'auto'}
               sx={{
                 width: '100%',
                 height: '100%',
@@ -296,6 +302,10 @@ export function HeroSlider() {
               component="img"
               src={current.imgs[1]}
               alt={current.title}
+              width={320}
+              height={140}
+              loading="eager"
+              decoding="async"
               sx={{
                 width: '100%',
                 height: '100%',
@@ -312,6 +322,10 @@ export function HeroSlider() {
               component="img"
               src={current.imgs[2]}
               alt={current.title}
+              width={320}
+              height={140}
+              loading="eager"
+              decoding="async"
               sx={{
                 width: '100%',
                 height: '100%',
@@ -385,18 +399,38 @@ export function HeroSlider() {
         {slides.map((s, idx) => (
           <Box
             key={s.promoCode}
-            role="button"
-            aria-label={`Slide ${idx + 1}`}
+            component="button"
+            type="button"
+            aria-label={`Slide ${idx + 1}: ${s.badge}`}
+            aria-current={index === idx ? 'true' : undefined}
             onClick={() => setIndex(idx)}
             sx={{
-              height: 5,
-              width: index === idx ? 26 : 8,
-              borderRadius: 99,
+              p: 0,
+              py: '8px',
+              border: 'none',
+              bgcolor: 'transparent',
               cursor: 'pointer',
-              bgcolor: index === idx ? 'primary.main' : alpha(theme.palette.text.primary, 0.22),
-              transition: 'width 0.28s ease, background-color 0.28s ease',
+              display: 'flex',
+              alignItems: 'center',
+              '&:focus-visible > span': {
+                outline: '2px solid',
+                outlineColor: 'primary.main',
+                outlineOffset: 2,
+              },
             }}
-          />
+          >
+            <Box
+              component="span"
+              sx={{
+                display: 'block',
+                height: 5,
+                width: index === idx ? 26 : 8,
+                borderRadius: 99,
+                bgcolor: index === idx ? 'primary.main' : alpha(theme.palette.text.primary, 0.28),
+                transition: 'width 0.28s ease, background-color 0.28s ease',
+              }}
+            />
+          </Box>
         ))}
       </Stack>
 

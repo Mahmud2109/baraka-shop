@@ -1,6 +1,6 @@
-import { Component, useEffect, useMemo } from 'react';
+import { Component, Suspense, lazy, useEffect, useMemo } from 'react';
 import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { Alert, Box, Button, Container, CssBaseline, Snackbar, ThemeProvider, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Container, CssBaseline, Snackbar, ThemeProvider, Typography } from '@mui/material';
 import { StoreProvider, useStore } from './context/StoreContext';
 import { buildZilqaTheme } from './theme/theme';
 import { Header } from './components/Header';
@@ -8,19 +8,29 @@ import { Footer } from './components/Footer';
 import { BottomNav } from './components/BottomNav';
 import { SplashScreen } from './components/SplashScreen';
 import { TopLoader } from './components/TopLoader';
-import AuthModal from './components/AuthModal';
-import CityModal from './components/CityModal';
-import PvzQrModal from './components/PvzQrModal';
 import { HomePage } from './pages/HomePage';
-import { CatalogPage } from './pages/CatalogPage';
-import { ProductPage } from './pages/ProductPage';
-import { CartPage } from './pages/CartPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { SellerPage } from './pages/SellerPage';
-import { SellerDashPage } from './pages/SellerDashPage';
-import { WishlistPage } from './pages/WishlistPage';
-import { ComparePage } from './pages/ComparePage';
-import { AdminPage } from './pages/AdminPage';
+
+const AuthModal = lazy(() => import('./components/AuthModal'));
+const CityModal = lazy(() => import('./components/CityModal'));
+const PvzQrModal = lazy(() => import('./components/PvzQrModal'));
+
+const CatalogPage = lazy(() => import('./pages/CatalogPage').then((m) => ({ default: m.CatalogPage })));
+const ProductPage = lazy(() => import('./pages/ProductPage').then((m) => ({ default: m.ProductPage })));
+const CartPage = lazy(() => import('./pages/CartPage').then((m) => ({ default: m.CartPage })));
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
+const SellerPage = lazy(() => import('./pages/SellerPage').then((m) => ({ default: m.SellerPage })));
+const SellerDashPage = lazy(() => import('./pages/SellerDashPage').then((m) => ({ default: m.SellerDashPage })));
+const WishlistPage = lazy(() => import('./pages/WishlistPage').then((m) => ({ default: m.WishlistPage })));
+const ComparePage = lazy(() => import('./pages/ComparePage').then((m) => ({ default: m.ComparePage })));
+const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
+
+function RouteFallback() {
+  return (
+    <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 12 }}>
+      <CircularProgress size={32} aria-label="Загрузка страницы" />
+    </Box>
+  );
+}
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -120,28 +130,32 @@ function AppShell() {
         >
           <Box component="main" sx={{ flex: 1 }}>
             <ErrorBoundary>
-              <Routes>
-                <Route path="/" element={<HomePage />} />
-                <Route path="/catalog" element={<CatalogPage />} />
-                <Route path="/product/:id" element={<ProductPage />} />
-                <Route path="/cart" element={<CartPage />} />
-                <Route path="/profile" element={<ProfilePage />} />
-                <Route path="/seller/:id" element={<SellerPage />} />
-                <Route path="/seller-dash" element={<SellerDashPage />} />
-                <Route path="/wishlist" element={<WishlistPage />} />
-                <Route path="/compare" element={<ComparePage />} />
-                <Route path="/admin" element={<AdminPage />} />
-                <Route path="*" element={<NotFoundPage />} />
-              </Routes>
+              <Suspense fallback={<RouteFallback />}>
+                <Routes>
+                  <Route path="/" element={<HomePage />} />
+                  <Route path="/catalog" element={<CatalogPage />} />
+                  <Route path="/product/:id" element={<ProductPage />} />
+                  <Route path="/cart" element={<CartPage />} />
+                  <Route path="/profile" element={<ProfilePage />} />
+                  <Route path="/seller/:id" element={<SellerPage />} />
+                  <Route path="/seller-dash" element={<SellerDashPage />} />
+                  <Route path="/wishlist" element={<WishlistPage />} />
+                  <Route path="/compare" element={<ComparePage />} />
+                  <Route path="/admin" element={<AdminPage />} />
+                  <Route path="*" element={<NotFoundPage />} />
+                </Routes>
+              </Suspense>
             </ErrorBoundary>
           </Box>
           <Footer />
         </Box>
         <BottomNav />
 
-        <AuthModal />
-        <CityModal />
-        <PvzQrModal />
+        <Suspense fallback={null}>
+          <AuthModal />
+          <CityModal />
+          <PvzQrModal />
+        </Suspense>
 
         <Snackbar
           open={toast.open}
