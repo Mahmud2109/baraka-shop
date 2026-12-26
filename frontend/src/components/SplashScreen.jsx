@@ -15,13 +15,13 @@ export function SplashScreen({ ready }) {
     }
     const maxTimer = setTimeout(() => {
       setExiting(true);
-    }, 550);
+    }, 280);
     return () => clearTimeout(maxTimer);
   }, [ready]);
 
   useEffect(() => {
     if (!exiting) return undefined;
-    const hideTimer = setTimeout(() => setVisible(false), 220);
+    const hideTimer = setTimeout(() => setVisible(false), 180);
     return () => clearTimeout(hideTimer);
   }, [exiting]);
 
@@ -48,7 +48,7 @@ export function SplashScreen({ ready }) {
         opacity: exiting ? 0 : 1,
         transform: exiting ? 'scale(1.02)' : 'scale(1)',
         pointerEvents: exiting ? 'none' : 'auto',
-        transition: 'opacity 0.2s cubic-bezier(.4,0,.2,1), transform 0.2s cubic-bezier(.4,0,.2,1)',
+        transition: 'opacity 0.16s cubic-bezier(.4,0,.2,1), transform 0.16s cubic-bezier(.4,0,.2,1)',
       }}
     >
       <Box

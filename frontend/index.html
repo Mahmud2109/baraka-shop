@@ -30,11 +30,17 @@
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin />
     <link rel="dns-prefetch" href="https://images.unsplash.com" />
 
-    <!-- Preload shared LCP image (used by Hero slide 1 and Electronics category) -->
+    <!-- Preload above-the-fold LCP images -->
     <link
       rel="preload"
       as="image"
       href="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=480&q=76"
+      fetchpriority="high"
+    />
+    <link
+      rel="preload"
+      as="image"
+      href="https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=360&q=74"
       fetchpriority="high"
     />
 

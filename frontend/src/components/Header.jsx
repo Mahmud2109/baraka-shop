@@ -361,11 +361,13 @@ export function Header() {
                   component={RouterLink}
                   to="/wishlist"
                   color="inherit"
-                  aria-label={wishlist.length > 0 ? `${t('wishlist')} ${wishlist.length}` : t('wishlist')}
                 >
-                  <Badge badgeContent={wishlist.length} color="primary" slotProps={{ badge: { 'aria-hidden': 'true' } }}>
+                  <Badge badgeContent={wishlist.length} color="primary">
                     <FavoriteBorderIcon />
                   </Badge>
+                  <Box component="span" sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
+                    {t('wishlist')}
+                  </Box>
                 </IconButton>
               </Tooltip>
 
@@ -374,11 +376,13 @@ export function Header() {
                   component={RouterLink}
                   to="/cart"
                   color="inherit"
-                  aria-label={cartCount > 0 ? `${t('cart')} ${cartCount}` : t('cart')}
                 >
-                  <Badge badgeContent={cartCount} color="primary" slotProps={{ badge: { 'aria-hidden': 'true' } }}>
+                  <Badge badgeContent={cartCount} color="primary">
                     <ShoppingBagOutlinedIcon />
                   </Badge>
+                  <Box component="span" sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
+                    {t('cart')}
+                  </Box>
                 </IconButton>
               </Tooltip>
 

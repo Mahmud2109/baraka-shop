@@ -30,22 +30,28 @@ export function HomePage() {
   const theme = useTheme();
   const { products, loading, recentIds, t, getCatLabel, showToast, lang } = useStore();
   const [feedFilter, setFeedFilter] = useState('all');
+  const [showAllPopular, setShowAllPopular] = useState(false);
 
   const isDark = theme.palette.mode === 'dark';
   const primary = theme.palette.primary.main;
 
-  const filteredPopular = useMemo(() => {
+  const allFilteredPopular = useMemo(() => {
     if (feedFilter === 'sale') {
-      return products.filter((p) => p.oldPrice && p.oldPrice > p.price).slice(0, 15);
+      return products.filter((p) => p.oldPrice && p.oldPrice > p.price);
     }
     if (feedFilter === 'hit') {
-      return products.filter((p) => p.badge === 'Хит').slice(0, 15);
+      return products.filter((p) => p.badge === 'Хит');
     }
     if (feedFilter === 'new') {
-      return products.filter((p) => p.badge === 'Новинка').slice(0, 15);
+      return products.filter((p) => p.badge === 'Новинка');
     }
-    return products.slice(0, 15);
+    return products;
   }, [products, feedFilter]);
+
+  const filteredPopular = useMemo(
+    () => (showAllPopular ? allFilteredPopular.slice(0, 20) : allFilteredPopular.slice(0, 10)),
+    [allFilteredPopular, showAllPopular]
+  );
 
   const recentProducts = useMemo(
     () => recentIds.map((id) => products.find((p) => p.id === id)).filter(Boolean).slice(0, 5),
@@ -169,7 +175,7 @@ export function HomePage() {
                   height={162}
                   loading="eager"
                   decoding="async"
-                  fetchPriority={idx === 0 ? 'high' : 'auto'}
+                  fetchPriority={idx <= 1 ? 'high' : 'auto'}
                   style={{
                     width: '100%',
                     height: '100%',
@@ -276,7 +282,7 @@ export function HomePage() {
         </Stack>
       </ScrollReveal>
 
-      <Grid container spacing={2.2} mb={5}>
+      <Grid container spacing={2.2} mb={showAllPopular || allFilteredPopular.length <= 10 ? 5 : 2.5}>
         {loading && products.length === 0
           ? Array.from({ length: 10 }).map((_, i) => (
               <Grid item xs={6} sm={4} md={3} lg={2.4} key={i}>
@@ -291,6 +297,19 @@ export function HomePage() {
               </Grid>
             ))}
       </Grid>
+
+      {!showAllPopular && allFilteredPopular.length > 10 && (
+        <Box textAlign="center" mb={5}>
+          <Button
+            variant="outlined"
+            size="large"
+            onClick={() => setShowAllPopular(true)}
+            sx={{ px: 4, borderRadius: '10px', bgcolor: 'background.paper' }}
+          >
+            {lang === 'UZ' ? 'Yana ko‘rsatish' : lang === 'EN' ? 'Show more' : 'Показать ещё'} ({allFilteredPopular.length - 10})
+          </Button>
+        </Box>
+      )}
 
       {/* Soft Accent Promo Band */}
       <ScrollReveal y={20} sx={{ height: 'auto' }}>

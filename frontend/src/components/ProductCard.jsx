@@ -61,10 +61,10 @@ export default function ProductCard({ product }) {
       >
         <img
           className="birklik-card-img"
-          src={optimizeImgUrl(product.img || 'https://placehold.co/400x400?text=Birklik', 380, 74)}
+          src={optimizeImgUrl(product.img || 'https://placehold.co/400x400?text=Birklik', 320, 72)}
           alt={product.name}
-          width={380}
-          height={388}
+          width={320}
+          height={326}
           loading="lazy"
           decoding="async"
           style={{
