@@ -72,6 +72,16 @@ export function StoreProvider({ children }) {
   }, []);
 
   const isDark = themeMode === 'dark' || (themeMode === 'system' && systemDark);
+  const themeModeRef = useRef(themeMode);
+  const accentRef = useRef(accent);
+  const isDarkRef = useRef(isDark);
+  useEffect(() => {
+    themeModeRef.current = themeMode;
+    isDarkRef.current = isDark;
+  }, [themeMode, isDark]);
+  useEffect(() => {
+    accentRef.current = accent;
+  }, [accent]);
 
   const t = useCallback((key) => (I18N[lang] || I18N.RU)[key] || I18N.RU[key] || key, [lang]);
   const getCatLabel = useCallback((name) => catLabel(name, lang), [lang]);
@@ -301,21 +311,25 @@ export function StoreProvider({ children }) {
   }, []);
 
   const setThemeMode = useCallback((m, origin = null) => {
-    if (m === themeMode) return;
+    if (m === themeModeRef.current) return;
+    const prevIsDark = isDarkRef.current;
     const nextIsDark = m === 'dark' || (m === 'system' && systemDark);
+    themeModeRef.current = m;
+    isDarkRef.current = nextIsDark;
     localStorage.setItem('zilqa_theme', m);
-    if (nextIsDark !== isDark) {
+    if (nextIsDark !== prevIsDark) {
       runThemeTransition(() => setThemeModeState(m), origin);
     } else {
       setThemeModeState(m);
     }
-  }, [themeMode, systemDark, isDark]);
+  }, [systemDark]);
 
   const setAccent = useCallback((a, origin = null) => {
-    if (a === accent) return;
+    if (a === accentRef.current) return;
+    accentRef.current = a;
     localStorage.setItem('zilqa_accent_v3', a);
     runThemeTransition(() => setAccentState(a), origin);
-  }, [accent]);
+  }, []);
 
   const logout = useCallback(async () => {
     try { await apiRequest('/api/auth/logout', { method: 'POST' }); } catch {}
