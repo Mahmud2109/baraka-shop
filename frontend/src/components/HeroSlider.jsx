@@ -5,6 +5,7 @@ import { alpha, useTheme } from '@mui/material/styles';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
+import LocalOfferOutlinedIcon from '@mui/icons-material/LocalOfferOutlined';
 import { useStore } from '../context/StoreContext';
 
 const AUTO_PLAY_MS = 5500;
@@ -28,32 +29,32 @@ export function HeroSlider() {
       cta: t('promoBtn'),
       to: '/catalog',
       promoCode: 'BIRKLIK10',
-      promoLabel: lang === 'UZ' ? '10% chegirma' : lang === 'EN' ? '10% off' : 'скидка 10%',
+      promoLabel: lang === 'UZ' ? '-10%' : '-10%',
       imgs: [
-        'https://images.unsplash.com/photo-1618366712010-f4ae9c647dcb?auto=format&fit=crop&w=800&q=80',
+        'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80',
         'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=700&q=80',
         'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=700&q=80',
       ],
       bg: isDark
-        ? `linear-gradient(120deg, ${alpha(primary, 0.28)} 0%, #16243B 55%, ${alpha(primary, 0.16)} 100%)`
-        : `linear-gradient(120deg, ${alpha(primary, 0.14)} 0%, #F7FAFF 52%, ${alpha(primary, 0.18)} 100%)`,
+        ? `linear-gradient(125deg, ${alpha(primary, 0.28)} 0%, #152236 55%, ${alpha(primary, 0.14)} 100%)`
+        : `linear-gradient(125deg, ${alpha(primary, 0.13)} 0%, #FFFFFF 55%, ${alpha(primary, 0.11)} 100%)`,
     },
     {
       badge: lang === 'UZ' ? 'Texnika · Yangi avlod' : lang === 'EN' ? 'Next-Gen Tech' : 'Электроника · Новинки',
-      title: lang === 'UZ' ? 'Flagman smartfon va gadjetlar' : lang === 'EN' ? 'Flagship phones & smart gear' : 'Флагманские смартфоны и гаджеты',
+      title: lang === 'UZ' ? 'Flagman smartfon va gadjetlar' : lang === 'EN' ? 'Flagship phones & smart gear' : 'Флагманы и умные гаджеты',
       sub: lang === 'UZ' ? 'Rasmiy kafolat, 0% muddatli to‘lov va 50 000 so‘m chegirma.' : lang === 'EN' ? 'Official warranty, 0% installments, and instant pickup.' : 'Официальная гарантия, рассрочка 0% и скидка 50 000 сум от 500 000 сум.',
-      cta: lang === 'UZ' ? 'Elektronikani ko‘rish' : lang === 'EN' ? 'Shop electronics' : 'Открыть электронику',
+      cta: lang === 'UZ' ? 'Elektronikani ko‘rish' : lang === 'EN' ? 'Shop electronics' : 'Открыть раздел',
       to: `/catalog?cat=${encodeURIComponent('Электроника')}`,
       promoCode: 'SALE50',
-      promoLabel: lang === 'UZ' ? '50 000 so‘m' : lang === 'EN' ? '50,000 UZS off' : '−50 000 сум',
+      promoLabel: lang === 'UZ' ? '-50 000' : '-50 000 сум',
       imgs: [
         'https://images.unsplash.com/photo-1610945415295-d9bbf067e59c?auto=format&fit=crop&w=800&q=80',
         'https://images.unsplash.com/photo-1507582020474-9a35b7d455d9?auto=format&fit=crop&w=700&q=80',
         'https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?auto=format&fit=crop&w=700&q=80',
       ],
       bg: isDark
-        ? `linear-gradient(120deg, #162B3D 0%, ${alpha(primary, 0.26)} 55%, #122033 100%)`
-        : `linear-gradient(120deg, #EFF6FF 0%, ${alpha(primary, 0.14)} 52%, #E6F4F1 100%)`,
+        ? `linear-gradient(125deg, #162B3D 0%, ${alpha(primary, 0.24)} 55%, #122033 100%)`
+        : `linear-gradient(125deg, #EFF6FF 0%, #FFFFFF 55%, ${alpha(primary, 0.13)} 100%)`,
     },
     {
       badge: lang === 'UZ' ? 'Uy va uslub · Aksiya' : lang === 'EN' ? 'Home & Style' : 'Дом и стиль · Акция',
@@ -62,15 +63,15 @@ export function HeroSlider() {
       cta: lang === 'UZ' ? 'Katalogga o‘tish' : lang === 'EN' ? 'Explore home' : 'Смотреть каталог',
       to: `/catalog?cat=${encodeURIComponent('Дом')}`,
       promoCode: 'WELCOME15',
-      promoLabel: lang === 'UZ' ? '15% yangi mijozlarga' : lang === 'EN' ? '15% for new users' : '−15% новичкам',
+      promoLabel: lang === 'UZ' ? '-15%' : '-15% новичкам',
       imgs: [
         'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=800&q=80',
         'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=700&q=80',
         'https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=700&q=80',
       ],
       bg: isDark
-        ? `linear-gradient(120deg, #1E2538 0%, ${alpha('#F59E0B', 0.16)} 55%, ${alpha(primary, 0.22)} 100%)`
-        : `linear-gradient(120deg, #FFF7ED 0%, #FFFFFF 52%, ${alpha(primary, 0.14)} 100%)`,
+        ? `linear-gradient(125deg, #1E2538 0%, ${alpha('#F59E0B', 0.14)} 55%, ${alpha(primary, 0.22)} 100%)`
+        : `linear-gradient(125deg, #FFF7ED 0%, #FFFFFF 55%, ${alpha(primary, 0.12)} 100%)`,
     },
   ];
 
@@ -99,25 +100,55 @@ export function HeroSlider() {
         touchStartX.current = null;
       }}
       sx={{
-        mb: 4,
+        mb: 3.5,
         borderRadius: '18px',
         overflow: 'hidden',
         position: 'relative',
+        height: { xs: 'auto', md: 316 },
         background: current.bg,
+        boxShadow: isDark
+          ? '0 8px 28px rgba(0,0,0,0.3)'
+          : `0 8px 28px ${alpha(primary, 0.08)}`,
         transition: 'background 0.45s ease',
       }}
     >
-      <Grid container alignItems="stretch" key={index} sx={{ animation: 'zilqaFadeUp 0.45s cubic-bezier(.22,1,.36,1)' }}>
+      {/* Subtle decorative radial glow */}
+      <Box
+        aria-hidden="true"
+        sx={{
+          position: 'absolute',
+          left: -60,
+          top: -80,
+          width: 280,
+          height: 280,
+          borderRadius: '50%',
+          background: `radial-gradient(circle, ${alpha(primary, isDark ? 0.2 : 0.14)} 0%, transparent 70%)`,
+          pointerEvents: 'none',
+        }}
+      />
+
+      <Grid
+        container
+        key={index}
+        sx={{
+          height: { xs: 'auto', md: 316 },
+          animation: 'zilqaFadeUp 0.4s cubic-bezier(.22,1,.36,1)',
+        }}
+      >
+        {/* Left: Compact, crisp editorial text */}
         <Grid
           item
           xs={12}
-          md={6}
+          md={6.2}
           sx={{
-            p: { xs: 3.5, sm: 5, md: 6.5 },
+            px: { xs: 3, sm: 4.5, md: 6.5 },
+            py: { xs: 3.5, md: 3 },
+            pb: { xs: 5.5, md: 4.5 },
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'center',
-            minHeight: { xs: 270, md: 380 },
+            position: 'relative',
+            zIndex: 1,
           }}
         >
           <Chip
@@ -125,10 +156,12 @@ export function HeroSlider() {
             size="small"
             sx={{
               alignSelf: 'flex-start',
-              mb: 2.2,
-              px: 0.75,
+              mb: 1.5,
+              px: 0.6,
+              height: 26,
+              fontSize: 12,
               borderRadius: '6px',
-              bgcolor: alpha(primary, isDark ? 0.24 : 0.14),
+              bgcolor: alpha(primary, isDark ? 0.26 : 0.13),
               color: 'primary.main',
               fontWeight: 700,
             }}
@@ -136,102 +169,161 @@ export function HeroSlider() {
           <Typography
             variant="h3"
             sx={{
-              fontSize: { xs: 27, sm: 36, md: 42 },
-              lineHeight: 1.12,
-              mb: 1.8,
+              fontSize: { xs: 24, sm: 30, md: 34 },
+              lineHeight: 1.15,
+              mb: 1.2,
               color: 'text.primary',
-              maxWidth: 520,
+              maxWidth: 480,
             }}
           >
             {current.title}
           </Typography>
           <Typography
-            variant="body1"
+            variant="body2"
             color="text.secondary"
-            sx={{ mb: 3.2, maxWidth: 460, lineHeight: 1.65, fontSize: { xs: 14, md: 16 } }}
+            sx={{
+              mb: 2.5,
+              maxWidth: 440,
+              lineHeight: 1.55,
+              fontSize: { xs: 13.5, md: 14.5 },
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+            }}
           >
             {current.sub}
           </Typography>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }}>
+
+          <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" gap={1}>
             <Button
               variant="contained"
-              size="large"
               endIcon={<ArrowForwardIcon />}
               onClick={() => navigate(current.to)}
-              sx={{ px: 3.2, py: 1.25, borderRadius: '10px', fontSize: 15 }}
+              sx={{
+                px: 2.8,
+                py: 1.05,
+                borderRadius: '10px',
+                fontSize: 14,
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
             >
               {current.cta}
             </Button>
-            <Typography variant="body2" color="text.secondary">
-              Промокод{' '}
-              <Box component="span" sx={{ color: 'primary.main', fontWeight: 700 }}>
-                {current.promoCode}
-              </Box>{' '}
-              — {current.promoLabel}
-            </Typography>
+
+            <Chip
+              icon={<LocalOfferOutlinedIcon sx={{ fontSize: 15 }} />}
+              label={`${current.promoCode} · ${current.promoLabel}`}
+              size="small"
+              sx={{
+                height: 36,
+                px: 0.5,
+                borderRadius: '10px',
+                bgcolor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.88)',
+                color: 'text.primary',
+                fontWeight: 600,
+                fontSize: 12.5,
+                '& .MuiChip-icon': { color: 'primary.main' },
+              }}
+            />
           </Stack>
         </Grid>
 
+        {/* Right: Strictly bounded 316px bento collage */}
         <Grid
           item
           xs={12}
-          md={6}
+          md={5.8}
           sx={{
             display: { xs: 'none', md: 'grid' },
-            gridTemplateColumns: '1fr 1fr',
-            gap: 1.5,
-            p: 2,
-            minHeight: 380,
+            gridTemplateColumns: '1.15fr 1fr',
+            gridTemplateRows: '1fr 1fr',
+            gap: 1.25,
+            p: 1.75,
+            height: 316,
+            overflow: 'hidden',
           }}
         >
           <Box
-            component="img"
-            src={current.imgs[0]}
-            alt={current.title}
             sx={{
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
+              gridRow: '1 / span 2',
               borderRadius: '12px',
-              transition: 'transform 0.6s ease',
-              '&:hover': { transform: 'scale(1.02)' },
+              overflow: 'hidden',
+              bgcolor: 'action.hover',
             }}
-          />
-          <Stack spacing={1.5} sx={{ height: '100%' }}>
+          >
+            <Box
+              component="img"
+              src={current.imgs[0]}
+              alt={current.title}
+              sx={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                objectPosition: 'center',
+                display: 'block',
+                transition: 'transform 0.55s cubic-bezier(.22,1,.36,1)',
+                '&:hover': { transform: 'scale(1.04)' },
+              }}
+            />
+          </Box>
+          <Box sx={{ borderRadius: '12px', overflow: 'hidden', bgcolor: 'action.hover' }}>
             <Box
               component="img"
               src={current.imgs[1]}
               alt={current.title}
-              sx={{ width: '100%', height: 'calc(50% - 6px)', objectFit: 'cover', borderRadius: '12px' }}
+              sx={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                objectPosition: 'center',
+                display: 'block',
+                transition: 'transform 0.55s cubic-bezier(.22,1,.36,1)',
+                '&:hover': { transform: 'scale(1.05)' },
+              }}
             />
+          </Box>
+          <Box sx={{ borderRadius: '12px', overflow: 'hidden', bgcolor: 'action.hover' }}>
             <Box
               component="img"
               src={current.imgs[2]}
               alt={current.title}
-              sx={{ width: '100%', height: 'calc(50% - 6px)', objectFit: 'cover', borderRadius: '12px' }}
+              sx={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                objectPosition: 'center',
+                display: 'block',
+                transition: 'transform 0.55s cubic-bezier(.22,1,.36,1)',
+                '&:hover': { transform: 'scale(1.05)' },
+              }}
             />
-          </Stack>
+          </Box>
         </Grid>
       </Grid>
 
-      {/* Prev / Next Floating Controls */}
+      {/* Prev / Next Controls */}
       <IconButton
         size="small"
         aria-label="Previous slide"
         onClick={goPrev}
         sx={{
           position: 'absolute',
-          left: 12,
+          left: 10,
           top: '50%',
           transform: 'translateY(-50%)',
-          bgcolor: isDark ? 'rgba(15,23,42,0.72)' : 'rgba(255,255,255,0.88)',
+          width: 34,
+          height: 34,
+          bgcolor: isDark ? 'rgba(15,23,42,0.72)' : 'rgba(255,255,255,0.9)',
           backdropFilter: 'blur(8px)',
           color: 'text.primary',
+          boxShadow: '0 2px 10px rgba(15,23,42,0.1)',
           display: { xs: 'none', sm: 'inline-flex' },
           '&:hover': { bgcolor: 'background.paper', color: 'primary.main' },
         }}
       >
-        <ChevronLeftRoundedIcon />
+        <ChevronLeftRoundedIcon fontSize="small" />
       </IconButton>
 
       <IconButton
@@ -240,27 +332,30 @@ export function HeroSlider() {
         onClick={goNext}
         sx={{
           position: 'absolute',
-          right: 12,
+          right: 10,
           top: '50%',
           transform: 'translateY(-50%)',
-          bgcolor: isDark ? 'rgba(15,23,42,0.72)' : 'rgba(255,255,255,0.88)',
+          width: 34,
+          height: 34,
+          bgcolor: isDark ? 'rgba(15,23,42,0.72)' : 'rgba(255,255,255,0.9)',
           backdropFilter: 'blur(8px)',
           color: 'text.primary',
+          boxShadow: '0 2px 10px rgba(15,23,42,0.1)',
           display: { xs: 'none', sm: 'inline-flex' },
           '&:hover': { bgcolor: 'background.paper', color: 'primary.main' },
         }}
       >
-        <ChevronRightRoundedIcon />
+        <ChevronRightRoundedIcon fontSize="small" />
       </IconButton>
 
-      {/* Clickable Elongated Dot Indicators */}
+      {/* Elongated Dot Indicators */}
       <Stack
         direction="row"
         spacing={0.8}
         sx={{
           position: 'absolute',
           bottom: 14,
-          left: { xs: 28, md: 52 },
+          left: { xs: 24, md: 52 },
           zIndex: 2,
         }}
       >
@@ -271,18 +366,18 @@ export function HeroSlider() {
             aria-label={`Slide ${idx + 1}`}
             onClick={() => setIndex(idx)}
             sx={{
-              height: 6,
-              width: index === idx ? 28 : 8,
+              height: 5,
+              width: index === idx ? 26 : 8,
               borderRadius: 99,
               cursor: 'pointer',
-              bgcolor: index === idx ? 'primary.main' : alpha(theme.palette.text.primary, 0.24),
+              bgcolor: index === idx ? 'primary.main' : alpha(theme.palette.text.primary, 0.22),
               transition: 'width 0.28s ease, background-color 0.28s ease',
             }}
           />
         ))}
       </Stack>
 
-      {/* Auto-play bottom progress bar */}
+      {/* Auto-play progress line */}
       <Box
         sx={{
           position: 'absolute',
@@ -290,7 +385,7 @@ export function HeroSlider() {
           right: 0,
           bottom: 0,
           height: 3,
-          bgcolor: alpha(primary, 0.12),
+          bgcolor: alpha(primary, 0.1),
         }}
       >
         <Box
