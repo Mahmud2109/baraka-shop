@@ -30,11 +30,11 @@
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin />
     <link rel="dns-prefetch" href="https://images.unsplash.com" />
 
-    <!-- Preload hero LCP image -->
+    <!-- Preload shared LCP image (used by Hero slide 1 and Electronics category) -->
     <link
       rel="preload"
       as="image"
-      href="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=560&q=78"
+      href="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=480&q=76"
       fetchpriority="high"
     />
 
@@ -51,6 +51,36 @@
         rel="stylesheet"
       />
     </noscript>
+
+    <!-- Inlined critical theme-transition CSS (eliminates render-blocking stylesheet) -->
+    <style>
+      ::view-transition,
+      ::view-transition-group(root),
+      ::view-transition-old(root),
+      ::view-transition-new(root) { pointer-events: none; }
+      ::view-transition-old(root),
+      ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+      ::view-transition-old(root) { z-index: 1; }
+      ::view-transition-new(root) { z-index: 9999; }
+      html.birklik-vt *, html.birklik-vt *::before, html.birklik-vt *::after { transition: none !important; }
+      html.theme-transitioning,
+      html.theme-transitioning *,
+      html.theme-transitioning *::before,
+      html.theme-transitioning *::after {
+        transition-property: background-color, color, border-color, box-shadow, fill, stroke, outline-color !important;
+        transition-duration: 520ms !important;
+        transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+        transition-delay: 0ms !important;
+      }
+      @keyframes birklikThemeIconIn {
+        0% { opacity: 0; transform: rotate(-75deg) scale(0.55); }
+        100% { opacity: 1; transform: rotate(0deg) scale(1); }
+      }
+      .birklik-theme-icon { animation: birklikThemeIconIn 340ms cubic-bezier(0.22, 1, 0.36, 1); display: inline-flex; align-items: center; justify-content: center; }
+      @media (prefers-reduced-motion: reduce) {
+        ::view-transition-old(root), ::view-transition-new(root), .birklik-theme-icon { animation: none !important; }
+      }
+    </style>
 
     <script type="application/ld+json">
       {

@@ -31,9 +31,9 @@ export function HeroSlider() {
       promoCode: 'BIRKLIK10',
       promoLabel: lang === 'UZ' ? '-10%' : '-10%',
       imgs: [
-        'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=560&q=78',
-        'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=420&q=75',
-        'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=420&q=75',
+        'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=480&q=76',
+        'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=360&q=74',
+        'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=360&q=74',
       ],
       bg: isDark
         ? `linear-gradient(125deg, ${alpha(primary, 0.28)} 0%, #152236 55%, ${alpha(primary, 0.14)} 100%)`
@@ -277,8 +277,7 @@ export function HeroSlider() {
               bgcolor: 'action.hover',
             }}
           >
-            <Box
-              component="img"
+            <img
               src={current.imgs[0]}
               alt={current.title}
               width={400}
@@ -286,54 +285,49 @@ export function HeroSlider() {
               loading="eager"
               decoding="async"
               fetchPriority={index === 0 ? 'high' : 'auto'}
-              sx={{
+              style={{
                 width: '100%',
                 height: '100%',
                 objectFit: 'cover',
                 objectPosition: 'center',
                 display: 'block',
                 transition: 'transform 0.55s cubic-bezier(.22,1,.36,1)',
-                '&:hover': { transform: 'scale(1.04)' },
               }}
             />
           </Box>
           <Box sx={{ borderRadius: '12px', overflow: 'hidden', bgcolor: 'action.hover' }}>
-            <Box
-              component="img"
+            <img
               src={current.imgs[1]}
               alt={current.title}
               width={320}
               height={140}
               loading="eager"
               decoding="async"
-              sx={{
+              style={{
                 width: '100%',
                 height: '100%',
                 objectFit: 'cover',
                 objectPosition: 'center',
                 display: 'block',
                 transition: 'transform 0.55s cubic-bezier(.22,1,.36,1)',
-                '&:hover': { transform: 'scale(1.05)' },
               }}
             />
           </Box>
           <Box sx={{ borderRadius: '12px', overflow: 'hidden', bgcolor: 'action.hover' }}>
-            <Box
-              component="img"
+            <img
               src={current.imgs[2]}
               alt={current.title}
               width={320}
               height={140}
               loading="eager"
               decoding="async"
-              sx={{
+              style={{
                 width: '100%',
                 height: '100%',
                 objectFit: 'cover',
                 objectPosition: 'center',
                 display: 'block',
                 transition: 'transform 0.55s cubic-bezier(.22,1,.36,1)',
-                '&:hover': { transform: 'scale(1.05)' },
               }}
             />
           </Box>
@@ -388,11 +382,11 @@ export function HeroSlider() {
       {/* Elongated Dot Indicators */}
       <Stack
         direction="row"
-        spacing={0.8}
+        spacing={0.5}
         sx={{
           position: 'absolute',
-          bottom: 14,
-          left: { xs: 24, sm: 44, md: 56 },
+          bottom: 10,
+          left: { xs: 20, sm: 40, md: 52 },
           zIndex: 2,
         }}
       >
@@ -406,12 +400,14 @@ export function HeroSlider() {
             onClick={() => setIndex(idx)}
             sx={{
               p: 0,
-              py: '8px',
+              minWidth: 24,
+              minHeight: 24,
               border: 'none',
               bgcolor: 'transparent',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
+              justifyContent: 'center',
               '&:focus-visible > span': {
                 outline: '2px solid',
                 outlineColor: 'primary.main',
@@ -424,7 +420,7 @@ export function HeroSlider() {
               sx={{
                 display: 'block',
                 height: 5,
-                width: index === idx ? 26 : 8,
+                width: index === idx ? 22 : 8,
                 borderRadius: 99,
                 bgcolor: index === idx ? 'primary.main' : alpha(theme.palette.text.primary, 0.28),
                 transition: 'width 0.28s ease, background-color 0.28s ease',

@@ -116,7 +116,7 @@ export function HomePage() {
                   {item.icon}
                 </Box>
                 <Box sx={{ minWidth: 0 }}>
-                  <Typography variant="subtitle2" fontWeight={600} noWrap>{item.title}</Typography>
+                  <Typography variant="subtitle2" component="p" fontWeight={600} noWrap>{item.title}</Typography>
                   <Typography variant="caption" color="text.secondary" noWrap display="block">{item.sub}</Typography>
                 </Box>
               </Paper>
@@ -161,16 +161,16 @@ export function HomePage() {
                   '&:hover .cat-card-arrow': { transform: 'translateX(3px)', opacity: 1 },
                 }}
               >
-                <Box
+                <img
                   className="cat-card-img"
-                  component="img"
                   src={c.img}
                   alt={getCatLabel(c.name)}
                   width={280}
                   height={162}
-                  loading="lazy"
+                  loading="eager"
                   decoding="async"
-                  sx={{
+                  fetchPriority={idx === 0 ? 'high' : 'auto'}
+                  style={{
                     width: '100%',
                     height: '100%',
                     objectFit: 'cover',
@@ -190,7 +190,7 @@ export function HomePage() {
                   }}
                 >
                   <Box sx={{ minWidth: 0 }}>
-                    <Typography variant="subtitle1" fontWeight={700} noWrap sx={{ color: '#FFFFFF', lineHeight: 1.2 }}>
+                    <Typography variant="subtitle1" component="h3" fontWeight={700} noWrap sx={{ color: '#FFFFFF', lineHeight: 1.2 }}>
                       {getCatLabel(c.name)}
                     </Typography>
                     <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.82)', fontWeight: 500 }}>
@@ -330,7 +330,7 @@ export function HomePage() {
                 <LocalOfferOutlinedIcon />
               </Box>
               <Box>
-                <Typography variant="h6" fontWeight={700} sx={{ lineHeight: 1.25, mb: 0.4 }}>
+                <Typography variant="h6" component="h2" fontWeight={700} sx={{ lineHeight: 1.25, mb: 0.4 }}>
                   {lang === 'UZ'
                     ? 'Birinchi xaridga -10% chegirma'
                     : lang === 'EN'

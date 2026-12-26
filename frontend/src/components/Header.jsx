@@ -357,16 +357,26 @@ export function Header() {
             {/* Desktop Action Buttons */}
             <Stack direction="row" spacing={0.5} alignItems="center" sx={{ display: { xs: 'none', md: 'flex' } }}>
               <Tooltip title={t('wishlist')}>
-                <IconButton component={RouterLink} to="/wishlist" color="inherit" aria-label={t('wishlist')}>
-                  <Badge badgeContent={wishlist.length} color="primary">
+                <IconButton
+                  component={RouterLink}
+                  to="/wishlist"
+                  color="inherit"
+                  aria-label={wishlist.length > 0 ? `${t('wishlist')} ${wishlist.length}` : t('wishlist')}
+                >
+                  <Badge badgeContent={wishlist.length} color="primary" slotProps={{ badge: { 'aria-hidden': 'true' } }}>
                     <FavoriteBorderIcon />
                   </Badge>
                 </IconButton>
               </Tooltip>
 
               <Tooltip title={t('cart')}>
-                <IconButton component={RouterLink} to="/cart" color="inherit" aria-label={t('cart')}>
-                  <Badge badgeContent={cartCount} color="primary">
+                <IconButton
+                  component={RouterLink}
+                  to="/cart"
+                  color="inherit"
+                  aria-label={cartCount > 0 ? `${t('cart')} ${cartCount}` : t('cart')}
+                >
+                  <Badge badgeContent={cartCount} color="primary" slotProps={{ badge: { 'aria-hidden': 'true' } }}>
                     <ShoppingBagOutlinedIcon />
                   </Badge>
                 </IconButton>

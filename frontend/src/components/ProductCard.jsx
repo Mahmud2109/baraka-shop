@@ -9,7 +9,7 @@ import StarRoundedIcon from '@mui/icons-material/StarRounded';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
 import { useStore } from '../context/StoreContext';
-import { fmtPrice } from '../i18n/translations';
+import { fmtPrice, optimizeImgUrl } from '../i18n/translations';
 
 export default function ProductCard({ product }) {
   const navigate = useNavigate();
@@ -45,6 +45,7 @@ export default function ProductCard({ product }) {
             theme.palette.mode === 'dark'
               ? '0 14px 32px rgba(0,0,0,0.44)'
               : '0 14px 30px rgba(30,41,59,0.09)',
+          '& .birklik-card-img': { transform: 'scale(1.05)' },
         },
       }}
     >
@@ -58,21 +59,21 @@ export default function ProductCard({ product }) {
           bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#1E293B' : '#F1F4F8'),
         }}
       >
-        <Box
-          component="img"
-          src={product.img || 'https://placehold.co/400x400?text=Birklik'}
+        <img
+          className="birklik-card-img"
+          src={optimizeImgUrl(product.img || 'https://placehold.co/400x400?text=Birklik', 380, 74)}
           alt={product.name}
-          width={400}
-          height={408}
+          width={380}
+          height={388}
           loading="lazy"
           decoding="async"
-          sx={{
+          style={{
             width: '100%',
             height: '100%',
             objectFit: 'cover',
+            display: 'block',
             opacity: outOfStock ? 0.5 : 1,
             transition: 'transform 0.45s cubic-bezier(.22,1,.36,1)',
-            '.MuiCard-root:hover &': { transform: 'scale(1.05)' },
           }}
         />
 
@@ -196,6 +197,7 @@ export default function ProductCard({ product }) {
         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.9, flexWrap: 'wrap', mb: 0.6 }}>
           <Typography
             variant="subtitle1"
+            component="p"
             sx={{
               fontWeight: 700,
               fontSize: 16.5,

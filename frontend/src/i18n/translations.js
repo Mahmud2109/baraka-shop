@@ -1,9 +1,24 @@
+export function optimizeImgUrl(url, width = 380, quality = 74) {
+  if (!url || typeof url !== 'string') return url;
+  if (!url.includes('images.unsplash.com')) return url;
+  try {
+    const u = new URL(url);
+    u.searchParams.set('auto', 'format');
+    u.searchParams.set('fit', 'crop');
+    u.searchParams.set('w', String(width));
+    u.searchParams.set('q', String(quality));
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
 export const CATEGORIES = [
-  { name: 'Электроника', name_uz: 'Elektronika', name_en: 'Electronics', img: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=400&q=80', subcats: ['Смартфоны', 'Ноутбуки', 'Планшеты', 'Аудио', 'Телевизоры', 'Дроны', 'Камеры'] },
-  { name: 'Одежда', name_uz: 'Kiyim-kechak', name_en: 'Fashion', img: 'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=400&q=80', subcats: ['Мужская одежда', 'Женская одежда', 'Обувь', 'Детская одежда'] },
-  { name: 'Красота', name_uz: "Go'zallik", name_en: 'Beauty', img: 'https://images.unsplash.com/photo-1571781926291-c477ebfd024b?auto=format&fit=crop&w=400&q=80', subcats: ['Уход за кожей', 'Парфюмерия'] },
-  { name: 'Дом', name_uz: 'Uy uchun', name_en: 'Home', img: 'https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?auto=format&fit=crop&w=400&q=80', subcats: ['Мебель', 'Техника для дома', 'Текстиль', 'Кухонная утварь'] },
-  { name: 'Спорт', name_uz: 'Sport', name_en: 'Sport', img: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=400&q=80', subcats: ['Кардио', 'Силовой'] },
+  { name: 'Электроника', name_uz: 'Elektronika', name_en: 'Electronics', img: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=480&q=76', subcats: ['Смартфоны', 'Ноутбуки', 'Планшеты', 'Аудио', 'Телевизоры', 'Дроны', 'Камеры'] },
+  { name: 'Одежда', name_uz: 'Kiyim-kechak', name_en: 'Fashion', img: 'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=360&q=74', subcats: ['Мужская одежда', 'Женская одежда', 'Обувь', 'Детская одежда'] },
+  { name: 'Красота', name_uz: "Go'zallik", name_en: 'Beauty', img: 'https://images.unsplash.com/photo-1571781926291-c477ebfd024b?auto=format&fit=crop&w=360&q=74', subcats: ['Уход за кожей', 'Парфюмерия'] },
+  { name: 'Дом', name_uz: 'Uy uchun', name_en: 'Home', img: 'https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?auto=format&fit=crop&w=360&q=74', subcats: ['Мебель', 'Техника для дома', 'Текстиль', 'Кухонная утварь'] },
+  { name: 'Спорт', name_uz: 'Sport', name_en: 'Sport', img: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=360&q=74', subcats: ['Кардио', 'Силовой'] },
 ];
 
 export const CITIES_PVZ = {
