@@ -1,0 +1,10 @@
+{
+  "$schema": "https://raw.githubusercontent.com/ards-project/ard-spec/main/spec/schemas/ard-entry.schema.json",
+  "specVersion": "1.0",
+  "host": {
+    "displayName": "Birklik",
+    "identifier": "did:web:birklik.uz",
+    "documentationUrl": "https://birklik.uz/llms.txt"
+  },
+  "entries": []
+}

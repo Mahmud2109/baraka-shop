@@ -5,3 +5,4 @@ Disallow: /dj-admin/
 Disallow: /api/
 
 Sitemap: https://birklik.uz/sitemap.xml
+Agentmap: https://birklik.uz/.well-known/ard.json
