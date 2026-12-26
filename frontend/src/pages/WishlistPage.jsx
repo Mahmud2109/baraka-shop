@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Box, Button, Container, Grid, Typography } from '@mui/material';
 import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
+import { ScrollReveal } from '../components/ScrollReveal';
 
 export function WishlistPage() {
   const navigate = useNavigate();
@@ -29,9 +30,11 @@ export function WishlistPage() {
         </Box>
       ) : (
         <Grid container spacing={2}>
-          {items.map((p) => (
+          {items.map((p, idx) => (
             <Grid item xs={6} sm={4} md={3} lg={2.4} key={p.id}>
-              <ProductCard product={p} />
+              <ScrollReveal delay={(idx % 5) * 55} y={22}>
+                <ProductCard product={p} />
+              </ScrollReveal>
             </Grid>
           ))}
         </Grid>

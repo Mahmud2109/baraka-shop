@@ -41,6 +41,7 @@ import { useStore } from '../context/StoreContext';
 import { fmtPrice } from '../i18n/translations';
 import { apiRequest } from '../api/client';
 import ProductCard from '../components/ProductCard';
+import { ScrollReveal } from '../components/ScrollReveal';
 
 export function ProductPage() {
   const { id } = useParams();
@@ -708,6 +709,7 @@ export function ProductPage() {
       </Grid>
 
       {/* Tabs: Description, Reviews, Q&A */}
+      <ScrollReveal y={22} sx={{ height: 'auto' }}>
       <Paper ref={tabsRef} sx={{ mt: 4.5, p: { xs: 2.25, md: 3.5 }, borderRadius: '16px', bgcolor: 'background.paper' }}>
         <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 3 }} variant="scrollable">
           <Tab label="Описание и характеристики" />
@@ -890,16 +892,21 @@ export function ProductPage() {
           </Box>
         )}
       </Paper>
+      </ScrollReveal>
 
       {related.length > 0 && (
         <Box mt={6}>
-          <Typography variant="h5" fontWeight={700} mb={2.2}>
-            Похожие товары
-          </Typography>
+          <ScrollReveal y={16} sx={{ height: 'auto' }}>
+            <Typography variant="h5" fontWeight={700} mb={2.2}>
+              Похожие товары
+            </Typography>
+          </ScrollReveal>
           <Grid container spacing={2.2}>
-            {related.map((p) => (
+            {related.map((p, idx) => (
               <Grid item xs={6} sm={4} md={3} lg={2.4} key={p.id}>
-                <ProductCard product={p} />
+                <ScrollReveal delay={idx * 65} y={24}>
+                  <ProductCard product={p} />
+                </ScrollReveal>
               </Grid>
             ))}
           </Grid>

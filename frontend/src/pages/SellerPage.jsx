@@ -16,6 +16,7 @@ import StorefrontIcon from '@mui/icons-material/Storefront';
 import { useStore } from '../context/StoreContext';
 import { apiRequest } from '../api/client';
 import ProductCard from '../components/ProductCard';
+import { ScrollReveal } from '../components/ScrollReveal';
 
 export function SellerPage() {
   const { id } = useParams();
@@ -119,9 +120,11 @@ export function SellerPage() {
         <Typography color="text.secondary">Товары не найдены.</Typography>
       ) : (
         <Grid container spacing={2}>
-          {sellerProducts.map((p) => (
+          {sellerProducts.map((p, idx) => (
             <Grid item xs={6} sm={4} md={3} lg={2.4} key={p.id}>
-              <ProductCard product={p} />
+              <ScrollReveal delay={(idx % 5) * 55} y={22}>
+                <ProductCard product={p} />
+              </ScrollReveal>
             </Grid>
           ))}
         </Grid>

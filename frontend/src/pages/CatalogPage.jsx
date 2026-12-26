@@ -20,6 +20,7 @@ import { useStore } from '../context/StoreContext';
 import { CATEGORIES } from '../i18n/translations';
 import ProductCard from '../components/ProductCard';
 import { ProductCardSkeleton } from '../components/ProductCardSkeleton';
+import { ScrollReveal } from '../components/ScrollReveal';
 
 export function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -198,9 +199,11 @@ export function CatalogPage() {
         </Box>
       ) : (
         <Grid container spacing={2}>
-          {filtered.map((p) => (
+          {filtered.map((p, idx) => (
             <Grid item xs={6} sm={4} md={3} lg={2.4} key={p.id}>
-              <ProductCard product={p} />
+              <ScrollReveal delay={(idx % 5) * 55} y={22}>
+                <ProductCard product={p} />
+              </ScrollReveal>
             </Grid>
           ))}
         </Grid>
