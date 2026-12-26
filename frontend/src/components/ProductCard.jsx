@@ -92,11 +92,30 @@ export default function ProductCard({ product }) {
               width: 32,
               height: 32,
               borderRadius: '50%',
-              bgcolor: inWL ? 'rgba(254,226,226,0.96)' : 'rgba(255,255,255,0.88)',
-              color: inWL ? '#DC2626' : '#475569',
-              backdropFilter: 'blur(6px)',
+              bgcolor: (theme) =>
+                inWL
+                  ? theme.palette.mode === 'dark'
+                    ? 'rgba(220,38,38,0.24)'
+                    : 'rgba(254,226,226,0.96)'
+                  : theme.palette.mode === 'dark'
+                    ? 'rgba(15,23,42,0.72)'
+                    : 'rgba(255,255,255,0.9)',
+              color: (theme) =>
+                inWL
+                  ? theme.palette.mode === 'dark'
+                    ? '#FCA5A5'
+                    : '#DC2626'
+                  : theme.palette.mode === 'dark'
+                    ? '#E2E8F0'
+                    : '#475569',
+              backdropFilter: 'blur(8px)',
+              boxShadow: '0 2px 8px rgba(15,23,42,0.12)',
               animation: inWL ? 'zilqaPop 0.3s ease' : 'none',
-              '&:hover': { bgcolor: '#FFFFFF', color: '#DC2626', transform: 'scale(1.08)' },
+              '&:hover': {
+                bgcolor: (theme) => (theme.palette.mode === 'dark' ? 'rgba(15,23,42,0.92)' : '#FFFFFF'),
+                color: '#EF4444',
+                transform: 'scale(1.08)',
+              },
             }}
           >
             {inWL ? <FavoriteIcon sx={{ fontSize: 16 }} /> : <FavoriteBorderIcon sx={{ fontSize: 16 }} />}
@@ -111,11 +130,30 @@ export default function ProductCard({ product }) {
                 width: 32,
                 height: 32,
                 borderRadius: '50%',
-                bgcolor: inCmp ? 'primary.main' : 'rgba(255,255,255,0.88)',
-                color: inCmp ? '#FFFFFF' : '#475569',
-                backdropFilter: 'blur(6px)',
-                opacity: inCmp ? 1 : 0.9,
-                '&:hover': { bgcolor: inCmp ? 'primary.dark' : '#FFFFFF', color: inCmp ? '#FFFFFF' : 'primary.main' },
+                bgcolor: (theme) =>
+                  inCmp
+                    ? theme.palette.primary.main
+                    : theme.palette.mode === 'dark'
+                      ? 'rgba(15,23,42,0.72)'
+                      : 'rgba(255,255,255,0.9)',
+                color: (theme) =>
+                  inCmp
+                    ? '#FFFFFF'
+                    : theme.palette.mode === 'dark'
+                      ? '#E2E8F0'
+                      : '#475569',
+                backdropFilter: 'blur(8px)',
+                boxShadow: '0 2px 8px rgba(15,23,42,0.12)',
+                '&:hover': {
+                  bgcolor: (theme) =>
+                    inCmp
+                      ? theme.palette.primary.dark
+                      : theme.palette.mode === 'dark'
+                        ? 'rgba(15,23,42,0.92)'
+                        : '#FFFFFF',
+                  color: inCmp ? '#FFFFFF' : 'primary.main',
+                  transform: 'scale(1.08)',
+                },
               }}
             >
               <CompareArrowsIcon sx={{ fontSize: 16 }} />
@@ -155,7 +193,14 @@ export default function ProductCard({ product }) {
         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.9, flexWrap: 'wrap', mb: 0.6 }}>
           <Typography
             variant="subtitle1"
-            sx={{ fontWeight: 700, fontSize: 16, lineHeight: 1.15, color: 'text.primary' }}
+            sx={{
+              fontWeight: 700,
+              fontSize: 16.5,
+              lineHeight: 1.15,
+              letterSpacing: '-0.02em',
+              fontVariantNumeric: 'tabular-nums',
+              color: 'text.primary',
+            }}
           >
             {fmtPrice(product.price)}
           </Typography>
@@ -163,7 +208,7 @@ export default function ProductCard({ product }) {
             <Typography
               variant="caption"
               color="text.disabled"
-              sx={{ textDecoration: 'line-through', fontSize: 12 }}
+              sx={{ textDecoration: 'line-through', fontSize: 12, fontVariantNumeric: 'tabular-nums' }}
             >
               {fmtPrice(product.oldPrice)}
             </Typography>
@@ -264,11 +309,12 @@ export default function ProductCard({ product }) {
                     borderRadius: '10px',
                     bgcolor: 'primary.light',
                     color: 'primary.main',
-                    transition: 'all 0.2s cubic-bezier(.22,1,.36,1)',
+                    transition: 'transform 0.2s cubic-bezier(.22,1,.36,1), background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease',
                     '&:hover': {
                       bgcolor: 'primary.main',
                       color: '#FFFFFF',
                       transform: 'scale(1.06)',
+                      boxShadow: (theme) => `0 6px 16px ${alpha(theme.palette.primary.main, 0.3)}`,
                     },
                   }}
                 >

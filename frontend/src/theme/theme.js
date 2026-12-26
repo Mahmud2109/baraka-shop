@@ -99,7 +99,7 @@ export function buildZilqaTheme(isDark, accentKey = 'cobalt') {
             },
           },
           '::selection': {
-            backgroundColor: isDark ? 'rgba(96,165,250,0.3)' : 'rgba(37,99,235,0.18)',
+            backgroundColor: alpha(primaryMain, isDark ? 0.34 : 0.2),
           },
           '@keyframes zilqaFadeUp': {
             from: { opacity: 0, transform: 'translateY(14px)' },
@@ -143,7 +143,7 @@ export function buildZilqaTheme(isDark, accentKey = 'cobalt') {
           },
           containedPrimary: {
             '&:hover': {
-              boxShadow: isDark ? '0 6px 18px rgba(96,165,250,0.2)' : '0 6px 18px rgba(37,99,235,0.22)',
+              boxShadow: `0 6px 18px ${alpha(primaryMain, isDark ? 0.28 : 0.24)}`,
             },
           },
         },

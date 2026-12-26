@@ -5,7 +5,7 @@ import { alpha, useTheme } from '@mui/material/styles';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
-import LocalOfferOutlinedIcon from '@mui/icons-material/LocalOfferOutlined';
+import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded';
 import { useStore } from '../context/StoreContext';
 
 const AUTO_PLAY_MS = 5500;
@@ -13,7 +13,7 @@ const AUTO_PLAY_MS = 5500;
 export function HeroSlider() {
   const navigate = useNavigate();
   const theme = useTheme();
-  const { t, lang } = useStore();
+  const { t, lang, showToast } = useStore();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const touchStartX = useRef(null);
@@ -87,6 +87,21 @@ export function HeroSlider() {
   const goPrev = () => setIndex((prev) => (prev - 1 + slides.length) % slides.length);
   const goNext = () => setIndex((prev) => (prev + 1) % slides.length);
 
+  const handleCopyPromo = async (code) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      showToast(
+        lang === 'UZ'
+          ? `Promokod ${code} nusxalandi`
+          : lang === 'EN'
+            ? `Promo code ${code} copied`
+            : `Промокод ${code} скопирован`
+      );
+    } catch {
+      showToast(code, 'info');
+    }
+  };
+
   return (
     <Paper
       onMouseEnter={() => setPaused(true)}
@@ -141,7 +156,7 @@ export function HeroSlider() {
           xs={12}
           md={6.2}
           sx={{
-            px: { xs: 3, sm: 4.5, md: 6.5 },
+            px: { xs: 3, sm: 5.5, md: 7 },
             py: { xs: 3.5, md: 3 },
             pb: { xs: 5.5, md: 4.5 },
             display: 'flex',
@@ -213,18 +228,26 @@ export function HeroSlider() {
             </Button>
 
             <Chip
-              icon={<LocalOfferOutlinedIcon sx={{ fontSize: 15 }} />}
+              icon={<ContentCopyRoundedIcon sx={{ fontSize: 13 }} />}
               label={`${current.promoCode} · ${current.promoLabel}`}
               size="small"
+              clickable
+              onClick={() => handleCopyPromo(current.promoCode)}
               sx={{
-                height: 36,
-                px: 0.5,
+                height: 38,
+                px: 0.75,
                 borderRadius: '10px',
-                bgcolor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.88)',
+                bgcolor: isDark ? 'rgba(255,255,255,0.09)' : 'rgba(255,255,255,0.92)',
                 color: 'text.primary',
                 fontWeight: 600,
                 fontSize: 12.5,
+                boxShadow: isDark ? 'none' : '0 2px 10px rgba(15,23,42,0.06)',
+                transition: 'transform 0.18s ease, background-color 0.18s ease',
                 '& .MuiChip-icon': { color: 'primary.main' },
+                '&:hover': {
+                  bgcolor: isDark ? 'rgba(255,255,255,0.16)' : '#FFFFFF',
+                  transform: 'translateY(-1px)',
+                },
               }}
             />
           </Stack>
@@ -355,7 +378,7 @@ export function HeroSlider() {
         sx={{
           position: 'absolute',
           bottom: 14,
-          left: { xs: 24, md: 52 },
+          left: { xs: 24, sm: 44, md: 56 },
           zIndex: 2,
         }}
       >

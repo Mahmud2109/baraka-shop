@@ -24,6 +24,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import MenuIcon from '@mui/icons-material/Menu';
 import SearchIcon from '@mui/icons-material/Search';
 import GridViewIcon from '@mui/icons-material/GridView';
@@ -226,7 +227,7 @@ export function Header() {
               disableElevation
               startIcon={<GridViewIcon />}
               onClick={(e) => setCatAnchor(e.currentTarget)}
-              sx={{ display: { xs: 'none', md: 'inline-flex' }, px: 2.2, py: 1 }}
+              sx={{ display: { xs: 'none', md: 'inline-flex' }, px: 2.3, py: 1, borderRadius: '10px' }}
             >
               {t('catalog')}
             </Button>
@@ -241,12 +242,16 @@ export function Header() {
                 position: 'relative',
                 alignItems: 'center',
                 bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#1E293B' : '#F1F5F9'),
-                borderRadius: '8px',
+                borderRadius: '10px',
                 px: 1.5,
                 py: 0.45,
                 border: '1.5px solid',
                 borderColor: searchFocused ? 'primary.main' : 'transparent',
-                transition: 'border-color 0.15s',
+                boxShadow: (theme) =>
+                  searchFocused
+                    ? `0 0 0 3px ${alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.22 : 0.14)}`
+                    : 'none',
+                transition: 'border-color 0.16s ease, box-shadow 0.16s ease',
               }}
             >
               <InputBase
@@ -383,7 +388,7 @@ export function Header() {
                   variant="outlined"
                   startIcon={<PersonOutlineIcon />}
                   onClick={() => setAuthOpen(true)}
-                  sx={{ ml: 0.5 }}
+                  sx={{ ml: 0.5, borderRadius: '10px' }}
                 >
                   {t('loginBtn')}
                 </Button>
