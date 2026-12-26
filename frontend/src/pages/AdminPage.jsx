@@ -10,6 +10,7 @@ import {
   MenuItem,
   Paper,
   Select,
+  Skeleton,
   Stack,
   Switch,
   Tab,
@@ -159,7 +160,11 @@ export function AdminPage() {
           <Grid item xs={6} md={3} key={card.label}>
             <Paper elevation={0} sx={{ p: 2.5, borderRadius: '12px', bgcolor: 'background.paper' }}>
               <Typography variant="caption" color="text.secondary">{card.label}</Typography>
-              <Typography variant="h5" fontWeight={800}>{card.value}</Typography>
+              {data ? (
+                <Typography variant="h5" fontWeight={800}>{card.value}</Typography>
+              ) : (
+                <Skeleton animation="wave" width="65%" height={34} />
+              )}
             </Paper>
           </Grid>
         ))}

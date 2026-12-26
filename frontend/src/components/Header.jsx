@@ -123,7 +123,14 @@ export function Header() {
         sx={{
           borderBottom: '1px solid',
           borderColor: 'divider',
-          bgcolor: 'background.paper',
+          bgcolor: (theme) =>
+            theme.palette.mode === 'dark' ? 'rgba(24,34,53,0.88)' : 'rgba(255,255,255,0.9)',
+          backdropFilter: 'blur(16px)',
+          boxShadow: (theme) =>
+            theme.palette.mode === 'dark'
+              ? '0 4px 20px rgba(0,0,0,0.2)'
+              : '0 4px 20px rgba(15,23,42,0.03)',
+          transition: 'background-color 0.3s ease',
         }}
       >
         {/* Top Utility Strip (Desktop) */}

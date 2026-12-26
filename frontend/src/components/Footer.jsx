@@ -15,8 +15,18 @@ export function Footer() {
         pb: { xs: 11, md: 5 },
         bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#131C2E' : '#E7EEF7'),
         color: 'text.primary',
-        borderTop: '1px solid',
-        borderColor: 'divider',
+        position: 'relative',
+        '&::before': {
+          content: '""',
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 3,
+          background: (theme) =>
+            `linear-gradient(90deg, ${theme.palette.primary.main}, ${theme.palette.secondary.main}, ${theme.palette.primary.main})`,
+          opacity: 0.75,
+        },
       }}
     >
       <Container maxWidth="xl">

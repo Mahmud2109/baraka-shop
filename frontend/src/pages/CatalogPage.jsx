@@ -12,7 +12,6 @@ import {
   Link,
   MenuItem,
   Select,
-  Skeleton,
   Stack,
   TextField,
   Typography,
@@ -20,6 +19,7 @@ import {
 import { useStore } from '../context/StoreContext';
 import { CATEGORIES } from '../i18n/translations';
 import ProductCard from '../components/ProductCard';
+import { ProductCardSkeleton } from '../components/ProductCardSkeleton';
 
 export function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -180,7 +180,7 @@ export function CatalogPage() {
         <Grid container spacing={2}>
           {Array.from({ length: 10 }).map((_, i) => (
             <Grid item xs={6} sm={4} md={3} lg={2.4} key={i}>
-              <Skeleton variant="rectangular" height={360} />
+              <ProductCardSkeleton />
             </Grid>
           ))}
         </Grid>

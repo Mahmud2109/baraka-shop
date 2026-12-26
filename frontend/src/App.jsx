@@ -6,6 +6,8 @@ import { buildZilqaTheme } from './theme/theme';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { BottomNav } from './components/BottomNav';
+import { SplashScreen } from './components/SplashScreen';
+import { TopLoader } from './components/TopLoader';
 import AuthModal from './components/AuthModal';
 import CityModal from './components/CityModal';
 import PvzQrModal from './components/PvzQrModal';
@@ -79,14 +81,16 @@ function NotFoundPage() {
 }
 
 function AppShell() {
-  const { isDark, accent, toast, setToast } = useStore();
+  const { isDark, accent, loading, toast, setToast } = useStore();
   const theme = useMemo(() => buildZilqaTheme(isDark, accent), [isDark, accent]);
 
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
+      <SplashScreen ready={!loading} />
+      <TopLoader />
       <ScrollToTop />
-      <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
+      <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', bgcolor: 'background.default', transition: 'background-color 0.3s ease' }}>
         <Header />
         <Box component="main" sx={{ flex: 1 }}>
           <ErrorBoundary>

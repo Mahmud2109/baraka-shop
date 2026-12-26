@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { Box, Card, IconButton, Tooltip, Typography } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import FavoriteIcon from '@mui/icons-material/Favorite';
 import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
 import AddShoppingCartOutlinedIcon from '@mui/icons-material/AddShoppingCartOutlined';
@@ -94,7 +95,8 @@ export default function ProductCard({ product }) {
               bgcolor: inWL ? 'rgba(254,226,226,0.96)' : 'rgba(255,255,255,0.88)',
               color: inWL ? '#DC2626' : '#475569',
               backdropFilter: 'blur(6px)',
-              '&:hover': { bgcolor: '#FFFFFF', color: '#DC2626' },
+              animation: inWL ? 'zilqaPop 0.3s ease' : 'none',
+              '&:hover': { bgcolor: '#FFFFFF', color: '#DC2626', transform: 'scale(1.08)' },
             }}
           >
             {inWL ? <FavoriteIcon sx={{ fontSize: 16 }} /> : <FavoriteBorderIcon sx={{ fontSize: 16 }} />}
@@ -135,12 +137,12 @@ export default function ProductCard({ product }) {
               fontWeight: 600,
               backdropFilter: 'blur(6px)',
               color: '#FFFFFF',
-              bgcolor:
+              bgcolor: (theme) =>
                 product.badge === 'Новинка'
                   ? 'rgba(13,148,136,0.92)'
                   : product.badge === 'Хит'
                     ? 'rgba(234,88,12,0.92)'
-                    : 'rgba(37,99,235,0.92)',
+                    : alpha(theme.palette.primary.main, 0.92),
             }}
           >
             {disc > 0 ? `-${disc}%` : product.badge}
@@ -260,13 +262,13 @@ export default function ProductCard({ product }) {
                     width: 38,
                     height: 38,
                     borderRadius: '10px',
-                    bgcolor: (theme) =>
-                      theme.palette.mode === 'dark' ? 'rgba(96,165,250,0.18)' : '#EBF3FF',
+                    bgcolor: 'primary.light',
                     color: 'primary.main',
-                    transition: 'all 0.18s ease',
+                    transition: 'all 0.2s cubic-bezier(.22,1,.36,1)',
                     '&:hover': {
                       bgcolor: 'primary.main',
                       color: '#FFFFFF',
+                      transform: 'scale(1.06)',
                     },
                   }}
                 >

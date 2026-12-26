@@ -55,9 +55,41 @@ export function buildZilqaTheme(isDark, accentKey = 'cobalt') {
           body: {
             fontFeatureSettings: '"tnum" on, "lnum" on',
             backgroundColor: isDark ? '#0F172A' : '#F3F6FA',
+            transition: 'background-color 0.28s ease, color 0.28s ease',
           },
           '::selection': {
             backgroundColor: isDark ? 'rgba(96,165,250,0.3)' : 'rgba(37,99,235,0.18)',
+          },
+          '@keyframes zilqaFadeUp': {
+            from: { opacity: 0, transform: 'translateY(14px)' },
+            to: { opacity: 1, transform: 'translateY(0)' },
+          },
+          '@keyframes zilqaFloat': {
+            '0%, 100%': { transform: 'translateY(0px)' },
+            '50%': { transform: 'translateY(-7px)' },
+          },
+          '@keyframes zilqaPulseRing': {
+            '0%': { opacity: 0.75, transform: 'scale(0.88)' },
+            '100%': { opacity: 0, transform: 'scale(1.28)' },
+          },
+          '@keyframes zilqaLoaderSlide': {
+            '0%': { transform: 'translateX(-110%)' },
+            '100%': { transform: 'translateX(320%)' },
+          },
+          '@keyframes zilqaProgress': {
+            from: { transform: 'scaleX(0)' },
+            to: { transform: 'scaleX(1)' },
+          },
+          '@keyframes zilqaPop': {
+            '0%': { transform: 'scale(1)' },
+            '45%': { transform: 'scale(1.18)' },
+            '100%': { transform: 'scale(1)' },
+          },
+          '@media (prefers-reduced-motion: reduce)': {
+            '*': {
+              animationDuration: '0.01ms !important',
+              transitionDuration: '0.01ms !important',
+            },
           },
         },
       },

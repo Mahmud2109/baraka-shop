@@ -3,11 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import {
   Box,
   Button,
-  Chip,
   Container,
   Grid,
   Paper,
-  Skeleton,
   Stack,
   Typography,
 } from '@mui/material';
@@ -19,6 +17,8 @@ import AutorenewOutlinedIcon from '@mui/icons-material/AutorenewOutlined';
 import { useStore } from '../context/StoreContext';
 import { CATEGORIES } from '../i18n/translations';
 import ProductCard from '../components/ProductCard';
+import { HeroSlider } from '../components/HeroSlider';
+import { ProductCardSkeleton } from '../components/ProductCardSkeleton';
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -32,121 +32,11 @@ export function HomePage() {
 
   return (
     <Container maxWidth="xl" sx={{ py: { xs: 2.5, md: 3.5 } }}>
-      {/* Full-Width Editorial Hero Banner */}
-      <Paper
-        sx={{
-          mb: 4,
-          borderRadius: '16px',
-          overflow: 'hidden',
-          background: (theme) =>
-            theme.palette.mode === 'dark'
-              ? 'linear-gradient(120deg, #1E3A5F 0%, #162844 55%, #1A3352 100%)'
-              : 'linear-gradient(120deg, #E8F1FE 0%, #F2F7FF 52%, #E3EDFC 100%)',
-        }}
-      >
-        <Grid container alignItems="stretch">
-          <Grid
-            item
-            xs={12}
-            md={6}
-            sx={{
-              p: { xs: 3.5, sm: 5, md: 6.5 },
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'center',
-              minHeight: { xs: 260, md: 370 },
-            }}
-          >
-            <Chip
-              label="Подборка недели · Zilqa"
-              size="small"
-              sx={{
-                alignSelf: 'flex-start',
-                mb: 2.2,
-                px: 0.6,
-                borderRadius: '6px',
-                bgcolor: (theme) => (theme.palette.mode === 'dark' ? 'rgba(96,165,250,0.22)' : '#D6E6FE'),
-                color: 'primary.main',
-                fontWeight: 600,
-              }}
-            />
-            <Typography
-              variant="h3"
-              sx={{
-                fontSize: { xs: 28, sm: 36, md: 44 },
-                lineHeight: 1.12,
-                mb: 1.8,
-                color: 'text.primary',
-                maxWidth: 520,
-              }}
-            >
-              {t('promoTitle')}
-            </Typography>
-            <Typography
-              variant="body1"
-              color="text.secondary"
-              sx={{ mb: 3.5, maxWidth: 460, lineHeight: 1.65, fontSize: { xs: 14, md: 16 } }}
-            >
-              {t('promoSub')}
-            </Typography>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }}>
-              <Button
-                variant="contained"
-                size="large"
-                endIcon={<ArrowForwardIcon />}
-                onClick={() => navigate('/catalog')}
-                sx={{ px: 3.2, py: 1.25, borderRadius: '10px', fontSize: 15 }}
-              >
-                {t('promoBtn')}
-              </Button>
-              <Typography variant="body2" color="text.secondary">
-                Промокод{' '}
-                <Box component="span" sx={{ color: 'primary.main', fontWeight: 700 }}>
-                  ZILQA10
-                </Box>{' '}
-                — скидка 10%
-              </Typography>
-            </Stack>
-          </Grid>
-
-          <Grid
-            item
-            xs={12}
-            md={6}
-            sx={{
-              display: { xs: 'none', md: 'grid' },
-              gridTemplateColumns: '1fr 1fr',
-              gap: 1.5,
-              p: 2,
-              minHeight: 370,
-            }}
-          >
-            <Box
-              component="img"
-              src="https://images.unsplash.com/photo-1618366712010-f4ae9c647dcb?auto=format&fit=crop&w=800&q=80"
-              alt="Наушники Sony"
-              sx={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '12px' }}
-            />
-            <Stack spacing={1.5} sx={{ height: '100%' }}>
-              <Box
-                component="img"
-                src="https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=700&q=80"
-                alt="Ноутбук MacBook"
-                sx={{ width: '100%', height: 'calc(50% - 6px)', objectFit: 'cover', borderRadius: '12px' }}
-              />
-              <Box
-                component="img"
-                src="https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=700&q=80"
-                alt="Смартфон"
-                sx={{ width: '100%', height: 'calc(50% - 6px)', objectFit: 'cover', borderRadius: '12px' }}
-              />
-            </Stack>
-          </Grid>
-        </Grid>
-      </Paper>
+      {/* Interactive Full-Width Hero Slider */}
+      <HeroSlider />
 
       {/* Value Strip */}
-      <Grid container spacing={2} mb={4.5}>
+      <Grid container spacing={2} mb={4.5} sx={{ animation: 'zilqaFadeUp 0.55s cubic-bezier(.22,1,.36,1)' }}>
         {[
           { icon: <LocalShippingOutlinedIcon />, title: 'Бесплатно в ПВЗ', sub: 'Доставка за 1 день' },
           { icon: <VerifiedUserOutlinedIcon />, title: '100% оригинал', sub: 'Проверенные продавцы' },
@@ -157,23 +47,32 @@ export function HomePage() {
             <Paper
               sx={{
                 p: 2,
-                borderRadius: '12px',
+                borderRadius: '14px',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 1.5,
+                transition: 'transform 0.22s ease, box-shadow 0.22s ease',
+                '&:hover': {
+                  transform: 'translateY(-2px)',
+                  boxShadow: (theme) =>
+                    theme.palette.mode === 'dark'
+                      ? '0 10px 24px rgba(0,0,0,0.35)'
+                      : '0 8px 22px rgba(30,41,59,0.08)',
+                },
               }}
             >
               <Box
                 sx={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: '10px',
+                  width: 44,
+                  height: 44,
+                  borderRadius: '12px',
                   bgcolor: 'primary.light',
                   color: 'primary.main',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexShrink: 0,
+                  transition: 'background-color 0.25s ease, color 0.25s ease',
                 }}
               >
                 {item.icon}
@@ -198,33 +97,40 @@ export function HomePage() {
       </Stack>
 
       <Grid container spacing={2} mb={5}>
-        {CATEGORIES.map((c) => (
-          <Grid item xs={6} sm={4} md={2.4} key={c.name}>
+        {CATEGORIES.map((c, idx) => (
+          <Grid
+            item
+            xs={6}
+            sm={4}
+            md={2.4}
+            key={c.name}
+            sx={{ animation: `zilqaFadeUp ${0.4 + idx * 0.06}s cubic-bezier(.22,1,.36,1)` }}
+          >
             <Paper
               onClick={() => navigate(`/catalog?cat=${encodeURIComponent(c.name)}`)}
               sx={{
-                borderRadius: '12px',
+                borderRadius: '14px',
                 overflow: 'hidden',
                 cursor: 'pointer',
-                transition: 'transform 0.22s ease, box-shadow 0.22s ease',
+                transition: 'transform 0.24s cubic-bezier(.22,1,.36,1), box-shadow 0.24s ease',
                 '&:hover': {
-                  transform: 'translateY(-3px)',
+                  transform: 'translateY(-4px)',
                   boxShadow: (theme) =>
                     theme.palette.mode === 'dark'
-                      ? '0 12px 26px rgba(0,0,0,0.4)'
-                      : '0 10px 24px rgba(30,41,59,0.09)',
+                      ? '0 14px 28px rgba(0,0,0,0.42)'
+                      : '0 12px 26px rgba(30,41,59,0.09)',
                 },
               }}
             >
-              <Box sx={{ height: 122, overflow: 'hidden', bgcolor: 'action.hover' }}>
+              <Box sx={{ height: 126, overflow: 'hidden', bgcolor: 'action.hover' }}>
                 <Box
                   component="img"
                   src={c.img}
                   alt={getCatLabel(c.name)}
-                  sx={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.4s ease', '.MuiPaper-root:hover &': { transform: 'scale(1.06)' } }}
+                  sx={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.45s cubic-bezier(.22,1,.36,1)', '.MuiPaper-root:hover &': { transform: 'scale(1.07)' } }}
                 />
               </Box>
-              <Box sx={{ p: 1.4, textAlign: 'center' }}>
+              <Box sx={{ p: 1.5, textAlign: 'center' }}>
                 <Typography variant="subtitle2" fontWeight={600} noWrap>
                   {getCatLabel(c.name)}
                 </Typography>
@@ -251,11 +157,19 @@ export function HomePage() {
         {loading && products.length === 0
           ? Array.from({ length: 10 }).map((_, i) => (
               <Grid item xs={6} sm={4} md={3} lg={2.4} key={i}>
-                <Skeleton variant="rounded" height={340} sx={{ borderRadius: '14px' }} />
+                <ProductCardSkeleton />
               </Grid>
             ))
-          : popularProducts.map((p) => (
-              <Grid item xs={6} sm={4} md={3} lg={2.4} key={p.id}>
+          : popularProducts.map((p, idx) => (
+              <Grid
+                item
+                xs={6}
+                sm={4}
+                md={3}
+                lg={2.4}
+                key={p.id}
+                sx={{ animation: `zilqaFadeUp ${Math.min(0.85, 0.35 + idx * 0.04)}s cubic-bezier(.22,1,.36,1)` }}
+              >
                 <ProductCard product={p} />
               </Grid>
             ))}
@@ -263,7 +177,7 @@ export function HomePage() {
 
       {/* Recently Viewed */}
       {recentProducts.length > 0 && (
-        <Box mt={4}>
+        <Box mt={4} sx={{ animation: 'zilqaFadeUp 0.5s cubic-bezier(.22,1,.36,1)' }}>
           <Typography variant="h6" fontWeight={600} mb={2}>
             {t('recentTitle')}
           </Typography>
