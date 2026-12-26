@@ -43,6 +43,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import { useStore } from '../context/StoreContext';
 import { CATEGORIES, fmtPrice } from '../i18n/translations';
 import { THEME_ACCENTS } from '../theme/theme';
+import { getClickOrigin } from '../theme/themeTransition';
 import ZilqaLogo from './Logo';
 
 export function Header() {
@@ -101,10 +102,10 @@ export function Header() {
     navigate(query.trim() ? `/catalog?q=${encodeURIComponent(query.trim())}` : '/catalog');
   };
 
-  const cycleTheme = () => {
+  const cycleTheme = (e) => {
     const order = ['light', 'dark', 'system'];
     const next = order[(order.indexOf(themeMode) + 1) % order.length];
-    setThemeMode(next);
+    setThemeMode(next, getClickOrigin(e));
   };
 
   const ThemeIcon =
@@ -130,7 +131,6 @@ export function Header() {
             theme.palette.mode === 'dark'
               ? '0 4px 20px rgba(0,0,0,0.2)'
               : '0 4px 20px rgba(15,23,42,0.03)',
-          transition: 'background-color 0.3s ease',
         }}
       >
         {/* Top Utility Strip (Desktop) */}
@@ -331,7 +331,9 @@ export function Header() {
 
               <Tooltip title={`Theme: ${themeMode}`}>
                 <IconButton size="small" aria-label="theme settings" onClick={(e) => setThemeAnchor(e.currentTarget)}>
-                  <ThemeIcon fontSize="small" />
+                  <Box key={themeMode} className="birklik-theme-icon" component="span">
+                    <ThemeIcon fontSize="small" />
+                  </Box>
                 </IconButton>
               </Tooltip>
 
@@ -461,7 +463,7 @@ export function Header() {
               size="small"
               fullWidth
               variant={themeMode === m.id ? 'contained' : 'outlined'}
-              onClick={() => setThemeMode(m.id)}
+              onClick={(e) => setThemeMode(m.id, getClickOrigin(e))}
             >
               {m.label}
             </Button>
@@ -480,7 +482,7 @@ export function Header() {
               <Box
                 role="button"
                 aria-label={val.name}
-                onClick={() => setAccent(key)}
+                onClick={(e) => setAccent(key, getClickOrigin(e))}
                 sx={{
                   width: 26,
                   height: 26,

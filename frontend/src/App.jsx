@@ -90,7 +90,7 @@ function AppShell() {
       <SplashScreen ready={!loading} />
       <TopLoader />
       <ScrollToTop />
-      <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', bgcolor: 'background.default', transition: 'background-color 0.3s ease' }}>
+      <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
         <Header />
         <Box component="main" sx={{ flex: 1 }}>
           <ErrorBoundary>

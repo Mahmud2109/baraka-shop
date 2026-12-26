@@ -1,0 +1,60 @@
+/* Synchronized View Transition for Dark/Light & Accent switches */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* Pause individual CSS transitions while capturing the view transition snapshot
+   so header, body, cards, footer, gradients, and logo never drift out of sync. */
+html.birklik-vt *,
+html.birklik-vt *::before,
+html.birklik-vt *::after {
+  transition: none !important;
+}
+
+/* Fallback synchronized transition for browsers without View Transitions API */
+html.theme-transitioning,
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition-property: background-color, color, border-color, box-shadow, fill, stroke, outline-color !important;
+  transition-duration: 520ms !important;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+  transition-delay: 0ms !important;
+}
+
+/* Crisp icon swap animation for the theme mode toggle button */
+@keyframes birklikThemeIconIn {
+  0% {
+    opacity: 0;
+    transform: rotate(-75deg) scale(0.55);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+.birklik-theme-icon {
+  animation: birklikThemeIconIn 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  .birklik-theme-icon {
+    animation: none !important;
+  }
+}

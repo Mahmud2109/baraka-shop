@@ -40,7 +40,7 @@ export default function ZilqaLogo({ size = 38, showWordmark = true, onClick, sx 
           boxShadow: isDark
             ? `0 5px 18px ${alpha(primary, 0.34)}`
             : `0 5px 16px ${alpha(primary, 0.28)}`,
-          transition: 'transform 0.28s cubic-bezier(.22,1,.36,1), box-shadow 0.3s ease',
+          transition: 'transform 0.28s cubic-bezier(.22,1,.36,1)',
           overflow: 'hidden',
           flexShrink: 0,
         }}
@@ -101,11 +101,10 @@ export default function ZilqaLogo({ size = 38, showWordmark = true, onClick, sx 
             letterSpacing: '-0.035em',
             lineHeight: 1,
             color: 'text.primary',
-            transition: 'color 0.25s ease',
           }}
         >
           Bir
-          <Box component="span" sx={{ color: 'primary.main', transition: 'color 0.3s ease' }}>
+          <Box component="span" sx={{ color: 'primary.main' }}>
             klik
           </Box>
         </Typography>

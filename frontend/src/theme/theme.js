@@ -55,7 +55,6 @@ export function buildZilqaTheme(isDark, accentKey = 'cobalt') {
           body: {
             fontFeatureSettings: '"tnum" on, "lnum" on',
             backgroundColor: isDark ? '#0F172A' : '#F3F6FA',
-            transition: 'background-color 0.28s ease, color 0.28s ease',
           },
           '::selection': {
             backgroundColor: isDark ? 'rgba(96,165,250,0.3)' : 'rgba(37,99,235,0.18)',

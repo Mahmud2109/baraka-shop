@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { apiRequest } from '../api/client';
 import { CITIES_PVZ, I18N, catLabel } from '../i18n/translations';
+import { runThemeTransition } from '../theme/themeTransition';
 
 const StoreContext = createContext(null);
 
@@ -59,7 +60,13 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
     if (!mq) return undefined;
-    const handler = (e) => setSystemDark(e.matches);
+    const handler = (e) => {
+      if (localStorage.getItem('zilqa_theme') === 'system') {
+        runThemeTransition(() => setSystemDark(e.matches));
+      } else {
+        setSystemDark(e.matches);
+      }
+    };
     mq.addEventListener('change', handler);
     return () => mq.removeEventListener('change', handler);
   }, []);
@@ -293,15 +300,22 @@ export function StoreProvider({ children }) {
     localStorage.setItem('zilqa_lang', l);
   }, []);
 
-  const setThemeMode = useCallback((m) => {
-    setThemeModeState(m);
+  const setThemeMode = useCallback((m, origin = null) => {
+    if (m === themeMode) return;
+    const nextIsDark = m === 'dark' || (m === 'system' && systemDark);
     localStorage.setItem('zilqa_theme', m);
-  }, []);
+    if (nextIsDark !== isDark) {
+      runThemeTransition(() => setThemeModeState(m), origin);
+    } else {
+      setThemeModeState(m);
+    }
+  }, [themeMode, systemDark, isDark]);
 
-  const setAccent = useCallback((a) => {
-    setAccentState(a);
+  const setAccent = useCallback((a, origin = null) => {
+    if (a === accent) return;
     localStorage.setItem('zilqa_accent_v3', a);
-  }, []);
+    runThemeTransition(() => setAccentState(a), origin);
+  }, [accent]);
 
   const logout = useCallback(async () => {
     try { await apiRequest('/api/auth/logout', { method: 'POST' }); } catch {}

@@ -75,7 +75,6 @@ export function HomePage() {
                     alignItems: 'center',
                     justifyContent: 'center',
                     flexShrink: 0,
-                    transition: 'background-color 0.25s ease, color 0.25s ease',
                   }}
                 >
                   {item.icon}
