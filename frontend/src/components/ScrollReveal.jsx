@@ -25,6 +25,7 @@ export function ScrollReveal({
       return undefined;
     }
 
+    const rootEl = document.getElementById('birklik-scroll-container') || null;
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -34,7 +35,7 @@ export function ScrollReveal({
           }
         });
       },
-      { threshold: 0.08, rootMargin: '0px 0px -36px 0px' }
+      { root: rootEl, threshold: 0.08, rootMargin: '0px 0px -36px 0px' }
     );
 
     observer.observe(el);

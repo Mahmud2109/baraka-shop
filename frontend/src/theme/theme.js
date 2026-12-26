@@ -54,11 +54,14 @@ export function buildZilqaTheme(isDark, accentKey = 'cobalt') {
         styleOverrides: {
           html: {
             colorScheme: isDark ? 'dark' : 'light',
-            scrollBehavior: 'smooth',
+            overflow: 'hidden',
+            height: '100%',
           },
           body: {
             fontFeatureSettings: '"tnum" on, "lnum" on',
             backgroundColor: isDark ? '#0F172A' : '#F3F6FA',
+            overflow: 'hidden',
+            height: '100%',
           },
           '*::-webkit-scrollbar': {
             width: '10px',

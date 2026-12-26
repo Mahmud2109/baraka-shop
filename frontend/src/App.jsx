@@ -25,7 +25,12 @@ import { AdminPage } from './pages/AdminPage';
 function ScrollToTop() {
   const { pathname } = useLocation();
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    const scroller = document.getElementById('birklik-scroll-container');
+    if (scroller) {
+      scroller.scrollTo({ top: 0, behavior: 'instant' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
   }, [pathname]);
   return null;
 }
@@ -90,26 +95,48 @@ function AppShell() {
       <SplashScreen ready={!loading} />
       <TopLoader />
       <ScrollToTop />
-      <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
+      <Box
+        sx={{
+          height: '100dvh',
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          bgcolor: 'background.default',
+        }}
+      >
         <Header />
-        <Box component="main" sx={{ flex: 1 }}>
-          <ErrorBoundary>
-            <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/catalog" element={<CatalogPage />} />
-              <Route path="/product/:id" element={<ProductPage />} />
-              <Route path="/cart" element={<CartPage />} />
-              <Route path="/profile" element={<ProfilePage />} />
-              <Route path="/seller/:id" element={<SellerPage />} />
-              <Route path="/seller-dash" element={<SellerDashPage />} />
-              <Route path="/wishlist" element={<WishlistPage />} />
-              <Route path="/compare" element={<ComparePage />} />
-              <Route path="/admin" element={<AdminPage />} />
-              <Route path="*" element={<NotFoundPage />} />
-            </Routes>
-          </ErrorBoundary>
+        <Box
+          id="birklik-scroll-container"
+          sx={{
+            flex: 1,
+            minHeight: 0,
+            overflowY: 'auto',
+            overflowX: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
+            WebkitOverflowScrolling: 'touch',
+            overscrollBehaviorY: 'contain',
+          }}
+        >
+          <Box component="main" sx={{ flex: 1 }}>
+            <ErrorBoundary>
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/catalog" element={<CatalogPage />} />
+                <Route path="/product/:id" element={<ProductPage />} />
+                <Route path="/cart" element={<CartPage />} />
+                <Route path="/profile" element={<ProfilePage />} />
+                <Route path="/seller/:id" element={<SellerPage />} />
+                <Route path="/seller-dash" element={<SellerDashPage />} />
+                <Route path="/wishlist" element={<WishlistPage />} />
+                <Route path="/compare" element={<ComparePage />} />
+                <Route path="/admin" element={<AdminPage />} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Routes>
+            </ErrorBoundary>
+          </Box>
+          <Footer />
         </Box>
-        <Footer />
         <BottomNav />
 
         <AuthModal />

@@ -119,10 +119,12 @@ export function Header() {
   return (
     <>
       <AppBar
-        position="sticky"
+        position="relative"
         color="inherit"
         elevation={0}
         sx={{
+          flexShrink: 0,
+          zIndex: 1100,
           borderBottom: '1px solid',
           borderColor: 'divider',
           bgcolor: (theme) =>
