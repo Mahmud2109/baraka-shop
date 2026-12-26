@@ -1,4 +1,4 @@
-import { createTheme } from '@mui/material/styles';
+import { alpha, createTheme } from '@mui/material/styles';
 
 export const THEME_ACCENTS = {
   cobalt:  { name: 'Синий',      main: '#2563EB', dark: '#1D4ED8', soft: '#EBF3FF', darkMain: '#60A5FA', darkContrast: '#0A192F', darkSoft: 'rgba(96,165,250,0.16)' },
@@ -52,9 +52,51 @@ export function buildZilqaTheme(isDark, accentKey = 'cobalt') {
     components: {
       MuiCssBaseline: {
         styleOverrides: {
+          html: {
+            colorScheme: isDark ? 'dark' : 'light',
+            scrollBehavior: 'smooth',
+          },
           body: {
             fontFeatureSettings: '"tnum" on, "lnum" on',
             backgroundColor: isDark ? '#0F172A' : '#F3F6FA',
+          },
+          '*::-webkit-scrollbar': {
+            width: '10px',
+            height: '10px',
+          },
+          '*::-webkit-scrollbar-track': {
+            backgroundColor: isDark ? '#0F172A' : '#F3F6FA',
+          },
+          '*::-webkit-scrollbar-thumb': {
+            backgroundColor: isDark
+              ? 'rgba(148,163,184,0.3)'
+              : 'rgba(100,116,139,0.3)',
+            borderRadius: '999px',
+            border: '2px solid transparent',
+            backgroundClip: 'content-box',
+            minHeight: '42px',
+          },
+          '*::-webkit-scrollbar-thumb:hover': {
+            backgroundColor: alpha(primaryMain, isDark ? 0.65 : 0.58),
+          },
+          '*::-webkit-scrollbar-thumb:active': {
+            backgroundColor: alpha(primaryMain, isDark ? 0.85 : 0.8),
+          },
+          '*::-webkit-scrollbar-button': {
+            display: 'none',
+            width: 0,
+            height: 0,
+          },
+          '*::-webkit-scrollbar-corner': {
+            backgroundColor: 'transparent',
+          },
+          '@supports not selector(::-webkit-scrollbar)': {
+            '*': {
+              scrollbarWidth: 'thin',
+              scrollbarColor: isDark
+                ? 'rgba(148,163,184,0.32) #0F172A'
+                : 'rgba(100,116,139,0.34) #F3F6FA',
+            },
           },
           '::selection': {
             backgroundColor: isDark ? 'rgba(96,165,250,0.3)' : 'rgba(37,99,235,0.18)',
