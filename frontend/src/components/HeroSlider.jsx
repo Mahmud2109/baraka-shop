@@ -22,12 +22,12 @@ export function HeroSlider() {
 
   const slides = [
     {
-      badge: lang === 'UZ' ? 'Hafta tanlovi · Zilqa' : lang === 'EN' ? 'Weekly Picks · Zilqa' : 'Подборка недели · Zilqa',
+      badge: lang === 'UZ' ? 'Hafta tanlovi · Birklik' : lang === 'EN' ? 'Weekly Picks · Birklik' : 'Подборка недели · Birklik',
       title: t('promoTitle'),
       sub: t('promoSub'),
       cta: t('promoBtn'),
       to: '/catalog',
-      promoCode: 'ZILQA10',
+      promoCode: 'BIRKLIK10',
       promoLabel: lang === 'UZ' ? '10% chegirma' : lang === 'EN' ? '10% off' : 'скидка 10%',
       imgs: [
         'https://images.unsplash.com/photo-1618366712010-f4ae9c647dcb?auto=format&fit=crop&w=800&q=80',

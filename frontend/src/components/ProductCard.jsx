@@ -60,7 +60,7 @@ export default function ProductCard({ product }) {
       >
         <Box
           component="img"
-          src={product.img || 'https://placehold.co/400x400?text=Zilqa'}
+          src={product.img || 'https://placehold.co/400x400?text=Birklik'}
           alt={product.name}
           loading="lazy"
           sx={{

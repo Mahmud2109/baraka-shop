@@ -134,7 +134,7 @@ export function ProfilePage() {
             {user.name} {user.surname}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            {user.email} · Бонусы Zilqa: <strong>{fmtPrice(user.bonus || 0)}</strong>
+            {user.email} · Бонусы Birklik: <strong>{fmtPrice(user.bonus || 0)}</strong>
           </Typography>
         </Box>
         <Button variant="outlined" color="error" onClick={logout}>

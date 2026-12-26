@@ -147,7 +147,7 @@ export function AdminPage() {
   return (
     <Container maxWidth="xl" sx={{ py: 3 }}>
       <Typography variant="h5" fontWeight={800} mb={3}>
-        Панель администратора Zilqa
+        Панель администратора Birklik
       </Typography>
 
       <Grid container spacing={2} mb={3}>

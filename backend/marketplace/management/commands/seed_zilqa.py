@@ -4,7 +4,7 @@ from marketplace.models import Product, PromoCode, Seller, UserProfile
 
 
 class Command(BaseCommand):
-    help = 'Seed Zilqa marketplace initial sellers, products, promos, and admin account'
+    help = 'Seed Birklik marketplace initial sellers, products, promos, and admin account'
 
     def handle(self, *args, **options):
         sellers_data = [
@@ -74,11 +74,10 @@ class Command(BaseCommand):
                 },
             )
 
-        # Clean up legacy promo code if present
-        PromoCode.objects.filter(code='UZUM10').delete()
-        PromoCode.objects.filter(code='FIRST').delete()
+        # Clean up legacy promo codes if present
+        PromoCode.objects.filter(code__in=('UZUM10', 'FIRST', 'ZILQA10')).delete()
         promos = [
-            ('ZILQA10', 'percent', 10, 0, False, 'Скидка 10% на всю корзину'),
+            ('BIRKLIK10', 'percent', 10, 0, False, 'Скидка 10% на всю корзину'),
             ('SALE50', 'fixed', 50000, 500000, False, 'Скидка 50 000 сум при заказе от 500 000 сум'),
             ('WELCOME15', 'percent', 15, 0, True, 'Скидка 15% для нового аккаунта'),
         ]
@@ -88,19 +87,19 @@ class Command(BaseCommand):
             )
 
         # Migrate old admin email if it exists, otherwise create fresh
-        old_adm = User.objects.filter(email='admin@barakashop.uz').first()
+        old_adm = User.objects.filter(email__in=('admin@barakashop.uz', 'admin@zilqa.uz')).first()
         if old_adm:
-            old_adm.email = 'admin@zilqa.uz'
+            old_adm.email = 'admin@birklik.uz'
             old_adm.first_name = 'Админ'
             old_adm.save()
             prof = getattr(old_adm, 'profile', None)
             if prof:
-                prof.surname = 'Zilqa'
+                prof.surname = 'Birklik'
                 prof.save(update_fields=['surname'])
-        elif not User.objects.filter(email='admin@zilqa.uz').exists():
-            adm = User.objects.create_superuser('admin', 'admin@zilqa.uz', 'Admin2026!')
+        elif not User.objects.filter(email='admin@birklik.uz').exists():
+            adm = User.objects.create_superuser('admin', 'admin@birklik.uz', 'Admin2026!')
             adm.first_name = 'Админ'
             adm.save()
-            UserProfile.objects.create(user=adm, phone='+998900000000', surname='Zilqa', role='admin')
+            UserProfile.objects.create(user=adm, phone='+998900000000', surname='Birklik', role='admin')
 
-        self.stdout.write(self.style.SUCCESS('Zilqa database seeded successfully!'))
+        self.stdout.write(self.style.SUCCESS('Birklik database seeded successfully!'))

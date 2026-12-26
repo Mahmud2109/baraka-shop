@@ -1,4 +1,4 @@
-# Zilqa — Curated E-Commerce Marketplace
+# Birklik — E-Commerce Marketplace
 
 Original full-stack marketplace built with **React 18 + Material UI (MUI)** on the frontend and **Django 6 + Django REST Framework** on the backend.
 
@@ -41,8 +41,8 @@ npm run dev
 ```
 
 Open `http://localhost:5173/` in your browser.
-- **Admin demo account:** `admin@zilqa.uz` / `Admin2026!`
-- **Promo codes:** `ZILQA10` (10% off), `SALE50` (50 000 сум from 500 000 сум), `WELCOME15` (15% off for new accounts)
+- **Admin demo account:** `admin@birklik.uz` / `Admin2026!`
+- **Promo codes:** `BIRKLIK10` (10% off), `SALE50` (50 000 сум from 500 000 сум), `WELCOME15` (15% off for new accounts)
 
 ## CI/CD (GitHub Actions)
 

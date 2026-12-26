@@ -285,7 +285,7 @@ export function ProductPage() {
             >
               <Box
                 component="img"
-                src={gallery[activeImg] || product.img || 'https://placehold.co/700x700?text=Zilqa'}
+                src={gallery[activeImg] || product.img || 'https://placehold.co/700x700?text=Birklik'}
                 alt={product.name}
                 sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
               />
@@ -633,7 +633,7 @@ export function ProductPage() {
                   {
                     icon: <CardGiftcardOutlinedIcon fontSize="small" />,
                     title: `Кэшбэк +${fmtPrice(cashback)}`,
-                    sub: '2% бонусами Zilqa на следующую покупку',
+                    sub: '2% бонусами Birklik на следующую покупку',
                     tint: (theme) => (theme.palette.mode === 'dark' ? 'rgba(245,158,11,0.16)' : '#FEF3C7'),
                     color: (theme) => (theme.palette.mode === 'dark' ? '#FCD34D' : '#D97706'),
                   },

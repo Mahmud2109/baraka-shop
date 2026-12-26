@@ -35,7 +35,7 @@ export function SplashScreen({ ready }) {
 
   return (
     <Box
-      aria-label="Loading Zilqa"
+      aria-label="Loading Birklik"
       sx={{
         position: 'fixed',
         inset: 0,
@@ -77,7 +77,7 @@ export function SplashScreen({ ready }) {
 
       <Box sx={{ textAlign: 'center' }}>
         <Typography variant="h4" fontWeight={800} sx={{ letterSpacing: '-0.035em', lineHeight: 1.1 }}>
-          Zil<Box component="span" sx={{ color: 'primary.main' }}>qa</Box>
+          Bir<Box component="span" sx={{ color: 'primary.main' }}>klik</Box>
         </Typography>
         <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block', letterSpacing: '0.02em' }}>
           Маркетплейс нового поколения

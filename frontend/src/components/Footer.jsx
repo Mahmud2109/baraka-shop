@@ -81,7 +81,7 @@ export function Footer() {
                 +998 (71) 200-44-00
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                support@zilqa.uz
+                support@birklik.uz
               </Typography>
               <Typography variant="body2" color="text.secondary">
                 Ташкент, ул. Амира Темура, 107Б
@@ -93,7 +93,7 @@ export function Footer() {
         <Divider sx={{ my: 3.5 }} />
         <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={1}>
           <Typography variant="caption" color="text.secondary">
-            © 2026 Zilqa. Все права защищены.
+            © 2026 Birklik. Все права защищены.
           </Typography>
           <Typography variant="caption" color="text.secondary" fontWeight={600}>
             Uzcard · Humo · Visa · Наличные

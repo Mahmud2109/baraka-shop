@@ -389,7 +389,7 @@ export function CartPage() {
                   <TextField
                     size="small"
                     fullWidth
-                    placeholder="Промокод (ZILQA10)"
+                    placeholder="Промокод (BIRKLIK10)"
                     value={promoInput}
                     onChange={(e) => setPromoInput(e.target.value)}
                   />
