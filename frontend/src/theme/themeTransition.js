@@ -4,6 +4,7 @@ export const THEME_TRANSITION_MS = 520;
 export const THEME_TRANSITION_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 let activeTransitionId = 0;
+let activeViewTransition = null;
 let fallbackTimer = null;
 
 function getOrigin(origin) {
@@ -50,6 +51,15 @@ export function runThemeTransition(updateFn, origin = null) {
       Math.max(y, window.innerHeight - y)
     );
 
+    if (activeViewTransition) {
+      try {
+        activeViewTransition.skipTransition();
+      } catch {
+        // ignore already finished transition
+      }
+      activeViewTransition = null;
+    }
+
     const transitionId = ++activeTransitionId;
     root.classList.add('birklik-vt');
 
@@ -60,6 +70,7 @@ export function runThemeTransition(updateFn, origin = null) {
           updateFn();
         });
       });
+      activeViewTransition = vt;
     } catch {
       root.classList.remove('birklik-vt');
       updateFn();
@@ -88,6 +99,7 @@ export function runThemeTransition(updateFn, origin = null) {
       .catch(() => {})
       .finally(() => {
         if (transitionId === activeTransitionId) {
+          activeViewTransition = null;
           root.classList.remove('birklik-vt');
         }
       });
