@@ -12,18 +12,25 @@ import {
   Grid,
   IconButton,
   MenuItem,
+  LinearProgress,
   Paper,
   Stack,
   Switch,
   TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   Typography,
 } from '@mui/material';
+import { alpha, useTheme } from '@mui/material/styles';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
 import QrCode2Icon from '@mui/icons-material/QrCode2';
+import ShoppingBagOutlinedIcon from '@mui/icons-material/ShoppingBagOutlined';
+import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
+import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
+import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
+import CreditCardOutlinedIcon from '@mui/icons-material/CreditCardOutlined';
+import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
+import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined';
 import { useStore } from '../context/StoreContext';
 import { CITIES_PVZ, fmtPrice } from '../i18n/translations';
 import { apiRequest } from '../api/client';
@@ -31,6 +38,9 @@ import ProductCard from '../components/ProductCard';
 
 export function CartPage() {
   const navigate = useNavigate();
+  const theme = useTheme();
+  const isDark = theme.palette.mode === 'dark';
+  const primary = theme.palette.primary.main;
   const {
     products,
     setProducts,
@@ -189,26 +199,69 @@ export function CartPage() {
     }
   };
 
+  const FREE_COURIER_THRESHOLD = 500000;
+  const freeCourierLeft = Math.max(0, FREE_COURIER_THRESHOLD - subtotal);
+  const freeCourierPct = Math.min(100, Math.round((subtotal / FREE_COURIER_THRESHOLD) * 100));
+
   if (successOrder) {
     return (
       <Container maxWidth="lg" sx={{ py: 5 }}>
-        <Paper elevation={0} sx={{ p: 4, borderRadius: '12px', textAlign: 'center', bgcolor: 'background.paper', mb: 4 }}>
-          <Typography variant="h4" fontWeight={800} gutterBottom>
+        <Paper
+          elevation={0}
+          sx={{
+            p: { xs: 3.5, sm: 5 },
+            borderRadius: '18px',
+            textAlign: 'center',
+            bgcolor: 'background.paper',
+            mb: 4,
+          }}
+        >
+          <Box
+            sx={{
+              width: 72,
+              height: 72,
+              borderRadius: '50%',
+              mx: 'auto',
+              mb: 2,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              bgcolor: isDark ? 'rgba(16,185,129,0.18)' : '#E8F7F1',
+              color: isDark ? '#34D399' : '#059669',
+            }}
+          >
+            <CheckCircleRoundedIcon sx={{ fontSize: 42 }} />
+          </Box>
+          <Typography variant="h4" component="h1" fontWeight={800} gutterBottom>
             Заказ #{successOrder.id} оформлен!
           </Typography>
-          <Typography color="text.secondary" mb={1}>
-            Код получения: <strong>{successOrder.pickupCode}</strong> · Итого: <strong>{fmtPrice(successOrder.total)}</strong>
+          <Typography color="text.secondary" mb={1.5}>
+            Код получения:{' '}
+            <Box
+              component="span"
+              sx={{
+                px: 1.2,
+                py: 0.3,
+                borderRadius: '8px',
+                bgcolor: 'primary.light',
+                color: 'primary.main',
+                fontWeight: 700,
+              }}
+            >
+              {successOrder.pickupCode}
+            </Box>{' '}
+            · Итого: <strong>{fmtPrice(successOrder.total)}</strong>
           </Typography>
           {successOrder.earnedBonus > 0 && (
-            <Typography variant="body2" color="success.main" fontWeight={600} mb={2.5}>
+            <Typography variant="body2" color="success.main" fontWeight={600} mb={3}>
               Начислено бонусов: +{fmtPrice(successOrder.earnedBonus)}
             </Typography>
           )}
-          <Stack direction="row" spacing={2} justifyContent="center" flexWrap="wrap" gap={1}>
-            <Button variant="contained" startIcon={<QrCode2Icon />} onClick={() => setQrOrder(successOrder)}>
+          <Stack direction="row" spacing={1.5} justifyContent="center" flexWrap="wrap" gap={1}>
+            <Button variant="contained" size="large" startIcon={<QrCode2Icon />} onClick={() => setQrOrder(successOrder)} sx={{ borderRadius: '10px' }}>
               Показать QR-код
             </Button>
-            <Button variant="outlined" onClick={() => navigate('/profile?tab=orders')}>
+            <Button variant="outlined" size="large" onClick={() => navigate('/profile?tab=orders')} sx={{ borderRadius: '10px' }}>
               Мои заказы
             </Button>
           </Stack>
@@ -233,24 +286,87 @@ export function CartPage() {
   }
 
   return (
-    <Container maxWidth="xl" sx={{ py: 3 }}>
-      <Typography variant="h5" fontWeight={800} mb={3}>
-        {t('cart')} ({detailedCart.length})
-      </Typography>
+    <Container maxWidth="xl" sx={{ py: { xs: 2.5, md: 3.5 } }}>
+      <Stack direction="row" alignItems="center" spacing={1.25} mb={2.75}>
+        <Typography variant="h5" component="h1" fontWeight={800}>
+          {t('cart')}
+        </Typography>
+        <Box
+          component="span"
+          sx={{
+            px: 1.1,
+            py: 0.2,
+            borderRadius: '8px',
+            bgcolor: 'primary.light',
+            color: 'primary.main',
+            fontWeight: 700,
+            fontSize: 13,
+          }}
+        >
+          {detailedCart.length}
+        </Box>
+      </Stack>
 
       {detailedCart.length === 0 ? (
-        <Paper elevation={0} sx={{ p: 6, textAlign: 'center', borderRadius: '12px', bgcolor: 'background.paper', mb: 4 }}>
-          <Typography variant="h6" mb={2}>
+        <Paper elevation={0} sx={{ p: { xs: 5, md: 7 }, textAlign: 'center', borderRadius: '18px', bgcolor: 'background.paper', mb: 4 }}>
+          <Box
+            sx={{
+              width: 72,
+              height: 72,
+              borderRadius: '20px',
+              mx: 'auto',
+              mb: 2,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              bgcolor: 'primary.light',
+              color: 'primary.main',
+            }}
+          >
+            <ShoppingBagOutlinedIcon sx={{ fontSize: 34 }} />
+          </Box>
+          <Typography variant="h6" fontWeight={700} mb={0.75}>
             {t('emptyCart')}
           </Typography>
-          <Button variant="contained" onClick={() => navigate('/catalog')}>
+          <Typography variant="body2" color="text.secondary" mb={3} maxWidth={360} mx="auto">
+            Загляните в каталог — у нас быстрая доставка за 1 день и скидки по промокоду BIRKLIK10.
+          </Typography>
+          <Button variant="contained" size="large" onClick={() => navigate('/catalog')} sx={{ px: 3.5, borderRadius: '10px' }}>
             {t('goCatalog')}
           </Button>
         </Paper>
       ) : (
         <Grid container spacing={3}>
           <Grid item xs={12} lg={8}>
-            <Paper elevation={0} sx={{ p: 2.5, borderRadius: '12px', bgcolor: 'background.paper' }}>
+            {/* Free Courier Delivery Progress */}
+            {deliveryType === 'courier' && subtotal > 0 && (
+              <Paper
+                elevation={0}
+                sx={{
+                  p: 2,
+                  mb: 2,
+                  borderRadius: '14px',
+                  bgcolor: 'background.paper',
+                }}
+              >
+                <Stack direction="row" spacing={1.25} alignItems="center" mb={1}>
+                  <LocalShippingOutlinedIcon fontSize="small" color={freeCourierLeft === 0 ? 'success' : 'primary'} />
+                  <Typography variant="body2" fontWeight={600}>
+                    {freeCourierLeft === 0
+                      ? 'Бесплатная курьерская доставка активирована!'
+                      : `Добавьте товаров ещё на ${fmtPrice(freeCourierLeft)} для бесплатной доставки курьером`}
+                  </Typography>
+                </Stack>
+                <LinearProgress
+                  variant="determinate"
+                  value={freeCourierPct}
+                  color={freeCourierLeft === 0 ? 'success' : 'primary'}
+                  sx={{ height: 6, borderRadius: 99, bgcolor: 'action.hover' }}
+                />
+              </Paper>
+            )}
+
+            <Paper elevation={0} sx={{ p: { xs: 2, sm: 2.75 }, borderRadius: '16px', bgcolor: 'background.paper' }}>
               <FormControlLabel
                 control={
                   <Checkbox
@@ -258,10 +374,10 @@ export function CartPage() {
                     onChange={(e) => toggleSelectAllCart(e.target.checked)}
                   />
                 }
-                label="Выбрать все"
+                label={<Typography variant="body2" fontWeight={600}>Выбрать все ({detailedCart.length})</Typography>}
               />
               <Divider sx={{ my: 1.5 }} />
-              <Stack spacing={2}>
+              <Stack spacing={1.5}>
                 {detailedCart.map(({ id, qty, checked, variant, product }) => (
                   <Stack
                     key={id}
@@ -269,7 +385,13 @@ export function CartPage() {
                     alignItems={{ sm: 'center' }}
                     justifyContent="space-between"
                     spacing={2}
-                    sx={{ py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}
+                    sx={{
+                      p: 1.5,
+                      borderRadius: '12px',
+                      bgcolor: isDark ? 'rgba(255,255,255,0.025)' : '#F8FAFC',
+                      transition: 'background-color 0.18s ease',
+                      '&:hover': { bgcolor: isDark ? 'rgba(255,255,255,0.045)' : '#F1F5F9' },
+                    }}
                   >
                     <Stack direction="row" spacing={1.5} alignItems="center">
                       <Checkbox checked={Boolean(checked)} onChange={() => toggleCartItem(id)} />
@@ -278,10 +400,10 @@ export function CartPage() {
                         src={product.img}
                         alt={product.name}
                         onClick={() => navigate(`/product/${product.id}`)}
-                        sx={{ width: 76, height: 76, borderRadius: '8px', objectFit: 'cover', cursor: 'pointer', flexShrink: 0 }}
+                        sx={{ width: 80, height: 80, borderRadius: '10px', objectFit: 'cover', cursor: 'pointer', flexShrink: 0 }}
                       />
                       <Box>
-                        <Typography fontWeight={700} sx={{ cursor: 'pointer' }} onClick={() => navigate(`/product/${product.id}`)}>
+                        <Typography fontWeight={700} sx={{ cursor: 'pointer', lineHeight: 1.3 }} onClick={() => navigate(`/product/${product.id}`)}>
                           {product.name}
                         </Typography>
                         {variant && (
@@ -289,7 +411,7 @@ export function CartPage() {
                             Вариант: {variant}
                           </Typography>
                         )}
-                        <Typography variant="body2" color="primary.main" fontWeight={700} mt={0.5}>
+                        <Typography variant="body1" color="primary.main" fontWeight={700} mt={0.5} sx={{ fontVariantNumeric: 'tabular-nums' }}>
                           {fmtPrice(product.price * qty)}
                         </Typography>
                         <Typography variant="caption" color="text.secondary">
@@ -299,22 +421,39 @@ export function CartPage() {
                     </Stack>
 
                     <Stack direction="row" spacing={1} alignItems="center">
-                      <IconButton size="small" onClick={() => changeCartQty(id, -1)} aria-label="Decrease quantity">
-                        <RemoveIcon fontSize="small" />
-                      </IconButton>
-                      <Typography fontWeight={700} minWidth={24} textAlign="center">
-                        {qty}
-                      </Typography>
-                      <IconButton
-                        size="small"
-                        disabled={qty >= product.stock}
-                        onClick={() => changeCartQty(id, 1)}
-                        aria-label="Increase quantity"
+                      <Stack
+                        direction="row"
+                        alignItems="center"
+                        sx={{
+                          height: 36,
+                          borderRadius: '10px',
+                          bgcolor: 'primary.light',
+                          px: 0.4,
+                        }}
                       >
-                        <AddIcon fontSize="small" />
-                      </IconButton>
-                      <IconButton color="error" onClick={() => removeFromCart(id)} aria-label="Remove item">
-                        <DeleteOutlineIcon />
+                        <IconButton size="small" color="primary" onClick={() => changeCartQty(id, -1)} aria-label="Decrease quantity">
+                          <RemoveIcon fontSize="small" />
+                        </IconButton>
+                        <Typography fontWeight={700} minWidth={24} textAlign="center" color="primary.main" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                          {qty}
+                        </Typography>
+                        <IconButton
+                          size="small"
+                          color="primary"
+                          disabled={qty >= product.stock}
+                          onClick={() => changeCartQty(id, 1)}
+                          aria-label="Increase quantity"
+                        >
+                          <AddIcon fontSize="small" />
+                        </IconButton>
+                      </Stack>
+                      <IconButton
+                        color="error"
+                        onClick={() => removeFromCart(id)}
+                        aria-label="Remove item"
+                        sx={{ bgcolor: isDark ? 'rgba(239,68,68,0.12)' : '#FEF2F2', borderRadius: '10px' }}
+                      >
+                        <DeleteOutlineIcon fontSize="small" />
                       </IconButton>
                     </Stack>
                   </Stack>
@@ -325,22 +464,46 @@ export function CartPage() {
 
           {/* Summary */}
           <Grid item xs={12} lg={4}>
-            <Paper elevation={0} sx={{ p: 3, borderRadius: '12px', bgcolor: 'background.paper' }}>
+            <Paper elevation={0} sx={{ p: { xs: 2.5, sm: 3 }, borderRadius: '16px', bgcolor: 'background.paper' }}>
               <Typography variant="h6" fontWeight={800} mb={2}>
-                Итого
+                Итого к заказу
               </Typography>
 
-              <Stack spacing={1.5} mb={2}>
-                <ToggleButtonGroup
-                  fullWidth
-                  size="small"
-                  exclusive
-                  value={deliveryType}
-                  onChange={(_, v) => v && setDeliveryType(v)}
+              <Stack spacing={1.75} mb={2}>
+                {/* Sleek Segmented Delivery Picker */}
+                <Box
+                  sx={{
+                    p: 0.5,
+                    borderRadius: '10px',
+                    bgcolor: isDark ? '#0F172A' : '#F1F5F9',
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: 0.5,
+                  }}
                 >
-                  <ToggleButton value="pvz">Пункт выдачи (ПВЗ)</ToggleButton>
-                  <ToggleButton value="courier">Курьер</ToggleButton>
-                </ToggleButtonGroup>
+                  {[
+                    { id: 'pvz', label: 'В ПВЗ', icon: <StorefrontOutlinedIcon sx={{ fontSize: 16 }} /> },
+                    { id: 'courier', label: 'Курьер', icon: <LocalShippingOutlinedIcon sx={{ fontSize: 16 }} /> },
+                  ].map((opt) => (
+                    <Button
+                      key={opt.id}
+                      size="small"
+                      startIcon={opt.icon}
+                      onClick={() => setDeliveryType(opt.id)}
+                      sx={{
+                        borderRadius: '8px',
+                        py: 0.75,
+                        fontSize: 13,
+                        bgcolor: deliveryType === opt.id ? 'background.paper' : 'transparent',
+                        color: deliveryType === opt.id ? 'primary.main' : 'text.secondary',
+                        boxShadow: deliveryType === opt.id ? '0 2px 8px rgba(15,23,42,0.08)' : 'none',
+                        '&:hover': { bgcolor: deliveryType === opt.id ? 'background.paper' : 'action.hover' },
+                      }}
+                    >
+                      {opt.label}
+                    </Button>
+                  ))}
+                </Box>
 
                 {deliveryType === 'pvz' ? (
                   <TextField
@@ -357,33 +520,51 @@ export function CartPage() {
                     ))}
                   </TextField>
                 ) : (
-                  <>
-                    <TextField
-                      size="small"
-                      label={`Адрес доставки (${city})`}
-                      placeholder="Улица, дом, квартира"
-                      value={courierAddr}
-                      onChange={(e) => setCourierAddr(e.target.value)}
-                    />
-                    {subtotal > 0 && subtotal < 500000 && (
-                      <Typography variant="caption" color="text.secondary">
-                        Бесплатная доставка курьером от {fmtPrice(500000)}
-                      </Typography>
-                    )}
-                  </>
+                  <TextField
+                    size="small"
+                    label={`Адрес доставки (${city})`}
+                    placeholder="Улица, дом, квартира"
+                    value={courierAddr}
+                    onChange={(e) => setCourierAddr(e.target.value)}
+                  />
                 )}
 
-                <ToggleButtonGroup
-                  fullWidth
-                  size="small"
-                  exclusive
-                  value={payMethod}
-                  onChange={(_, v) => v && setPayMethod(v)}
+                {/* Sleek Payment Picker */}
+                <Box
+                  sx={{
+                    p: 0.5,
+                    borderRadius: '10px',
+                    bgcolor: isDark ? '#0F172A' : '#F1F5F9',
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr 1fr',
+                    gap: 0.5,
+                  }}
                 >
-                  <ToggleButton value="card">Uzcard/Humo</ToggleButton>
-                  <ToggleButton value="cash">Наличными</ToggleButton>
-                  <ToggleButton value="installment">Рассрочка</ToggleButton>
-                </ToggleButtonGroup>
+                  {[
+                    { id: 'card', label: 'Карта', icon: <CreditCardOutlinedIcon sx={{ fontSize: 15 }} /> },
+                    { id: 'cash', label: 'Наличные', icon: <PaymentsOutlinedIcon sx={{ fontSize: 15 }} /> },
+                    { id: 'installment', label: '0% мес', icon: <CalendarMonthOutlinedIcon sx={{ fontSize: 15 }} /> },
+                  ].map((opt) => (
+                    <Button
+                      key={opt.id}
+                      size="small"
+                      startIcon={opt.icon}
+                      onClick={() => setPayMethod(opt.id)}
+                      sx={{
+                        borderRadius: '8px',
+                        py: 0.75,
+                        px: 0.5,
+                        fontSize: 12,
+                        bgcolor: payMethod === opt.id ? 'background.paper' : 'transparent',
+                        color: payMethod === opt.id ? 'primary.main' : 'text.secondary',
+                        boxShadow: payMethod === opt.id ? '0 2px 8px rgba(15,23,42,0.08)' : 'none',
+                        '&:hover': { bgcolor: payMethod === opt.id ? 'background.paper' : 'action.hover' },
+                      }}
+                    >
+                      {opt.label}
+                    </Button>
+                  ))}
+                </Box>
 
                 <Stack direction="row" spacing={1}>
                   <TextField
@@ -393,7 +574,7 @@ export function CartPage() {
                     value={promoInput}
                     onChange={(e) => setPromoInput(e.target.value)}
                   />
-                  <Button variant="outlined" onClick={handleApplyPromo}>
+                  <Button variant="outlined" onClick={handleApplyPromo} sx={{ borderRadius: '8px', px: 2.5 }}>
                     ОК
                   </Button>
                 </Stack>
@@ -422,7 +603,7 @@ export function CartPage() {
               <Stack spacing={1} mb={2.5}>
                 <Stack direction="row" justifyContent="space-between">
                   <Typography color="text.secondary">Товары ({selectedItems.length})</Typography>
-                  <Typography fontWeight={600}>{fmtPrice(subtotal)}</Typography>
+                  <Typography fontWeight={600} sx={{ fontVariantNumeric: 'tabular-nums' }}>{fmtPrice(subtotal)}</Typography>
                 </Stack>
                 <Stack direction="row" justifyContent="space-between">
                   <Typography color="text.secondary">Доставка</Typography>
@@ -433,27 +614,41 @@ export function CartPage() {
                 {promoDiscount > 0 && (
                   <Stack direction="row" justifyContent="space-between">
                     <Typography color="success.main">Скидка ({appliedPromo?.code})</Typography>
-                    <Typography color="success.main">-{fmtPrice(promoDiscount)}</Typography>
+                    <Typography color="success.main" fontWeight={600}>-{fmtPrice(promoDiscount)}</Typography>
                   </Stack>
                 )}
                 {bonusUsed > 0 && (
                   <Stack direction="row" justifyContent="space-between">
                     <Typography color="primary.main">Бонусы</Typography>
-                    <Typography color="primary.main">-{fmtPrice(bonusUsed)}</Typography>
+                    <Typography color="primary.main" fontWeight={600}>-{fmtPrice(bonusUsed)}</Typography>
                   </Stack>
                 )}
-                <Stack direction="row" justifyContent="space-between" pt={0.5}>
+                <Stack direction="row" justifyContent="space-between" pt={0.75}>
                   <Typography variant="h6" fontWeight={800}>К оплате</Typography>
-                  <Typography variant="h6" fontWeight={800} color="primary.main">{fmtPrice(total)}</Typography>
+                  <Typography variant="h6" fontWeight={800} color="primary.main" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                    {fmtPrice(total)}
+                  </Typography>
                 </Stack>
                 {total > 0 && (
-                  <Typography variant="caption" color="success.main" textAlign="right">
+                  <Typography variant="caption" color="success.main" fontWeight={600} textAlign="right">
                     Кэшбэк бонусами: +{fmtPrice(estimatedCashback)} (2%)
                   </Typography>
                 )}
               </Stack>
 
-              <Button variant="contained" size="large" fullWidth disabled={submitting || selectedItems.length === 0} onClick={handleCheckout}>
+              <Button
+                variant="contained"
+                size="large"
+                fullWidth
+                disabled={submitting || selectedItems.length === 0}
+                onClick={handleCheckout}
+                sx={{
+                  py: 1.3,
+                  borderRadius: '10px',
+                  fontSize: 15,
+                  boxShadow: `0 8px 20px ${alpha(primary, 0.25)}`,
+                }}
+              >
                 {submitting ? <CircularProgress size={22} color="inherit" /> : t('checkout')}
               </Button>
             </Paper>

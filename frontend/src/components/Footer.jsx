@@ -1,5 +1,8 @@
 import { Link as RouterLink } from 'react-router-dom';
-import { Box, Container, Divider, Grid, Link, Stack, Typography } from '@mui/material';
+import { Box, Chip, Container, Divider, Grid, Link, Stack, Typography } from '@mui/material';
+import PhoneOutlinedIcon from '@mui/icons-material/PhoneOutlined';
+import EmailOutlinedIcon from '@mui/icons-material/EmailOutlined';
+import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import ZilqaLogo from './Logo';
 import { useStore } from '../context/StoreContext';
 
@@ -94,14 +97,34 @@ export function Footer() {
             >
               Контакты
             </Typography>
-            <Stack spacing={0.6} mt={1}>
-              <Typography variant="body2" fontWeight={600}>
+            <Stack spacing={0.85} mt={1}>
+              <Link
+                href="tel:+998712004400"
+                underline="hover"
+                color="text.primary"
+                variant="body2"
+                fontWeight={600}
+                sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}
+              >
+                <PhoneOutlinedIcon sx={{ fontSize: 16, color: 'primary.main' }} />
                 +998 (71) 200-44-00
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
+              </Link>
+              <Link
+                href="mailto:support@birklik.uz"
+                underline="hover"
+                color="text.secondary"
+                variant="body2"
+                sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}
+              >
+                <EmailOutlinedIcon sx={{ fontSize: 16, color: 'primary.main' }} />
                 support@birklik.uz
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
+              </Link>
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}
+              >
+                <LocationOnOutlinedIcon sx={{ fontSize: 16, color: 'primary.main' }} />
                 Ташкент, ул. Амира Темура, 107Б
               </Typography>
             </Stack>
@@ -109,13 +132,28 @@ export function Footer() {
         </Grid>
 
         <Divider sx={{ my: 3.5 }} />
-        <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={1}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={1.5}>
           <Typography variant="caption" color="text.secondary">
             © 2026 Birklik. Все права защищены.
           </Typography>
-          <Typography variant="caption" color="text.secondary" fontWeight={600}>
-            Uzcard · Humo · Visa · Наличные
-          </Typography>
+          <Stack direction="row" spacing={0.75} flexWrap="wrap" gap={0.75}>
+            {['Uzcard', 'Humo', 'Visa', 'Наличные'].map((pm) => (
+              <Chip
+                key={pm}
+                label={pm}
+                size="small"
+                sx={{
+                  height: 26,
+                  borderRadius: '8px',
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  bgcolor: (theme) =>
+                    theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.82)',
+                  color: 'text.primary',
+                }}
+              />
+            ))}
+          </Stack>
         </Stack>
       </Container>
     </Box>

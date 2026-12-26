@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Button, Container, Grid, Typography } from '@mui/material';
+import { Box, Button, Container, Grid, Paper, Stack, Typography } from '@mui/material';
+import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded';
 import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
 import { ScrollReveal } from '../components/ScrollReveal';
@@ -15,21 +16,57 @@ export function WishlistPage() {
   );
 
   return (
-    <Container maxWidth="xl" sx={{ py: 3 }}>
-      <Typography variant="h5" fontWeight={800} mb={3}>
-        {t('wishlist')} ({items.length})
-      </Typography>
+    <Container maxWidth="xl" sx={{ py: { xs: 2.5, md: 3.5 } }}>
+      <Stack direction="row" alignItems="center" spacing={1.25} mb={2.75}>
+        <Typography variant="h5" component="h1" fontWeight={800}>
+          {t('wishlist')}
+        </Typography>
+        <Box
+          component="span"
+          sx={{
+            px: 1.1,
+            py: 0.2,
+            borderRadius: '8px',
+            bgcolor: 'primary.light',
+            color: 'primary.main',
+            fontWeight: 700,
+            fontSize: 13,
+          }}
+        >
+          {items.length}
+        </Box>
+      </Stack>
+
       {items.length === 0 ? (
-        <Box textAlign="center" py={8}>
-          <Typography color="text.secondary" mb={2}>
+        <Paper elevation={0} sx={{ p: { xs: 5, md: 7 }, textAlign: 'center', borderRadius: '18px', bgcolor: 'background.paper' }}>
+          <Box
+            sx={{
+              width: 72,
+              height: 72,
+              borderRadius: '20px',
+              mx: 'auto',
+              mb: 2,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              bgcolor: 'primary.light',
+              color: 'primary.main',
+            }}
+          >
+            <FavoriteBorderRoundedIcon sx={{ fontSize: 34 }} />
+          </Box>
+          <Typography variant="h6" fontWeight={700} mb={0.75}>
             В избранном пока пусто
           </Typography>
-          <Button variant="contained" onClick={() => navigate('/catalog')}>
-            {t('catalog')}
+          <Typography variant="body2" color="text.secondary" mb={3} maxWidth={360} mx="auto">
+            Нажимайте сердечко на понравившихся товарах, чтобы быстро находить их и следить за скидками.
+          </Typography>
+          <Button variant="contained" size="large" onClick={() => navigate('/catalog')} sx={{ px: 3.5, borderRadius: '10px' }}>
+            {t('goCatalog')}
           </Button>
-        </Box>
+        </Paper>
       ) : (
-        <Grid container spacing={2}>
+        <Grid container spacing={2.2}>
           {items.map((p, idx) => (
             <Grid item xs={6} sm={4} md={3} lg={2.4} key={p.id}>
               <ScrollReveal delay={(idx % 5) * 55} y={22}>

@@ -34,13 +34,18 @@ export function BottomNav() {
         left: 0,
         right: 0,
         zIndex: 1100,
+        borderRadius: 0,
         borderTop: '1px solid',
         borderColor: 'divider',
+        bgcolor: (theme) =>
+          theme.palette.mode === 'dark' ? 'rgba(24,34,53,0.9)' : 'rgba(255,255,255,0.92)',
+        backdropFilter: 'blur(16px)',
       }}
     >
       <BottomNavigation
         showLabels
         value={currentTab}
+        sx={{ bgcolor: 'transparent' }}
         onChange={(_, val) => {
           if (val === '/profile' && !user) {
             setAuthOpen(true);
