@@ -13,6 +13,7 @@ import {
   Tabs,
   TextField,
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import CloseIcon from '@mui/icons-material/Close';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
@@ -101,16 +102,44 @@ export default function AuthModal() {
   );
 
   return (
-    <Dialog open={authOpen} onClose={handleClose} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: '14px' } }}>
-      <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700 }}>
-        <ZilqaLogo size={32} />
-        <IconButton size="small" onClick={handleClose} aria-label="close"><CloseIcon /></IconButton>
+    <Dialog open={authOpen} onClose={handleClose} maxWidth="xs" fullWidth PaperProps={{ sx: { borderRadius: '18px', p: 0.5 } }}>
+      <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700, pb: 1 }}>
+        <ZilqaLogo size={34} />
+        <IconButton size="small" onClick={handleClose} aria-label="close" sx={{ bgcolor: 'action.hover' }}><CloseIcon fontSize="small" /></IconButton>
       </DialogTitle>
       <DialogContent>
-        <Tabs value={tab} onChange={(_, v) => { setTab(v); setError(''); }} variant="fullWidth" sx={{ mb: 2 }}>
-          <Tab label="Войти" />
-          <Tab label="Регистрация" />
-        </Tabs>
+        <Box
+          sx={{
+            p: 0.5,
+            mb: 2.25,
+            borderRadius: '10px',
+            bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#0F172A' : '#F1F5F9'),
+          }}
+        >
+          <Tabs
+            value={tab}
+            onChange={(_, v) => { setTab(v); setError(''); }}
+            variant="fullWidth"
+            TabIndicatorProps={{ sx: { display: 'none' } }}
+            sx={{ minHeight: 38 }}
+          >
+            {['Войти', 'Регистрация'].map((label, idx) => (
+              <Tab
+                key={label}
+                label={label}
+                sx={{
+                  minHeight: 36,
+                  borderRadius: '8px',
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                  bgcolor: tab === idx ? 'background.paper' : 'transparent',
+                  color: tab === idx ? 'primary.main' : 'text.secondary',
+                  boxShadow: (theme) => (tab === idx ? `0 2px 8px ${alpha(theme.palette.common.black, theme.palette.mode === 'dark' ? 0.3 : 0.08)}` : 'none'),
+                }}
+              />
+            ))}
+          </Tabs>
+        </Box>
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
         {tab === 0 ? (

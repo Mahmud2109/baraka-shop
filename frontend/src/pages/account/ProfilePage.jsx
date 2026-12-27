@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
+  Avatar,
   Box,
   Button,
   Chip,
@@ -16,6 +17,8 @@ import {
   Typography,
 } from '@mui/material';
 import QrCode2Icon from '@mui/icons-material/QrCode2';
+import CardGiftcardOutlinedIcon from '@mui/icons-material/CardGiftcardOutlined';
+import LogoutIcon from '@mui/icons-material/Logout';
 import { useStore } from '../../context/StoreContext';
 import { apiRequest } from '../../api/client';
 import { ORDER_STATUS_META, PAYMENT_METHOD_LABELS, fmtDate, fmtPrice } from '../../i18n/translations';
@@ -127,22 +130,60 @@ export function ProfilePage() {
   };
 
   return (
-    <Container maxWidth="lg" sx={{ py: 3 }}>
-      <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} mb={3} spacing={2}>
-        <Box>
-          <Typography variant="h5" fontWeight={800}>
-            {user.name} {user.surname}
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            {user.email} · Бонусы Birklik: <strong>{fmtPrice(user.bonus || 0)}</strong>
-          </Typography>
-        </Box>
-        <Button variant="outlined" color="error" onClick={logout}>
-          {t('logout')}
-        </Button>
-      </Stack>
+    <Container maxWidth="lg" sx={{ py: { xs: 2.5, md: 3.5 } }}>
+      <Paper
+        elevation={0}
+        sx={{
+          p: { xs: 2.5, sm: 3.25 },
+          mb: 3,
+          borderRadius: '18px',
+          bgcolor: 'background.paper',
+        }}
+      >
+        <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={2}>
+          <Stack direction="row" spacing={2} alignItems="center">
+            <Avatar
+              sx={{
+                width: 60,
+                height: 60,
+                borderRadius: '16px',
+                fontSize: 22,
+                fontWeight: 800,
+                background: (theme) => `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.primary.dark})`,
+                color: 'primary.contrastText',
+              }}
+            >
+              {(user.name || user.email || 'U')[0].toUpperCase()}
+            </Avatar>
+            <Box>
+              <Typography variant="h5" component="h1" fontWeight={800} lineHeight={1.2}>
+                {user.name} {user.surname}
+              </Typography>
+              <Typography variant="body2" color="text.secondary" mt={0.3}>
+                {user.email} · {user.phone}
+              </Typography>
+              <Chip
+                size="small"
+                icon={<CardGiftcardOutlinedIcon sx={{ fontSize: 15 }} />}
+                label={`Бонусы Birklik: ${fmtPrice(user.bonus || 0)}`}
+                sx={{
+                  mt: 0.9,
+                  borderRadius: '8px',
+                  bgcolor: 'primary.light',
+                  color: 'primary.main',
+                  fontWeight: 700,
+                  '& .MuiChip-icon': { color: 'primary.main' },
+                }}
+              />
+            </Box>
+          </Stack>
+          <Button variant="outlined" color="error" startIcon={<LogoutIcon />} onClick={logout} sx={{ borderRadius: '10px', alignSelf: { xs: 'flex-start', sm: 'center' } }}>
+            {t('logout')}
+          </Button>
+        </Stack>
+      </Paper>
 
-      <Paper elevation={0} sx={{ p: 3, borderRadius: '12px', bgcolor: 'background.paper' }}>
+      <Paper elevation={0} sx={{ p: { xs: 2.25, sm: 3.25 }, borderRadius: '18px', bgcolor: 'background.paper' }}>
         <Tabs
           value={tab}
           onChange={(_, v) => {

@@ -196,31 +196,55 @@ export function buildZilqaTheme(isDark, accentKey = 'cobalt') {
       MuiOutlinedInput: {
         styleOverrides: {
           root: {
-            borderRadius: 8,
+            borderRadius: 10,
+            transition: 'box-shadow 0.16s ease',
+            '&.Mui-focused': {
+              boxShadow: `0 0 0 3px ${alpha(primaryMain, isDark ? 0.18 : 0.12)}`,
+            },
+          },
+        },
+      },
+      MuiTabs: {
+        styleOverrides: {
+          indicator: {
+            height: 3,
+            borderRadius: 99,
           },
         },
       },
       MuiDialog: {
         styleOverrides: {
+          root: {
+            '& .MuiBackdrop-root': {
+              backdropFilter: 'blur(6px)',
+              backgroundColor: isDark ? 'rgba(2,6,23,0.62)' : 'rgba(15,23,42,0.34)',
+            },
+          },
           paper: {
-            borderRadius: 14,
-            boxShadow: '0 24px 56px rgba(15,23,42,0.2)',
+            borderRadius: 18,
+            boxShadow: isDark
+              ? '0 28px 64px rgba(0,0,0,0.52)'
+              : '0 24px 56px rgba(15,23,42,0.18)',
           },
         },
       },
       MuiPopover: {
         styleOverrides: {
           paper: {
-            borderRadius: 12,
-            boxShadow: '0 14px 36px rgba(15,23,42,0.14)',
+            borderRadius: 14,
+            boxShadow: isDark
+              ? '0 18px 42px rgba(0,0,0,0.48)'
+              : '0 14px 36px rgba(15,23,42,0.12)',
           },
         },
       },
       MuiMenu: {
         styleOverrides: {
           paper: {
-            borderRadius: 12,
-            boxShadow: '0 14px 36px rgba(15,23,42,0.14)',
+            borderRadius: 14,
+            boxShadow: isDark
+              ? '0 18px 42px rgba(0,0,0,0.48)'
+              : '0 14px 36px rgba(15,23,42,0.12)',
           },
         },
       },
