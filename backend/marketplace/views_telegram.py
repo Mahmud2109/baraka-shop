@@ -57,7 +57,8 @@ def _main_keyboard():
                 {'text': '📞 Yordam', 'callback_data': 'help'},
             ],
             [
-                {'text': '🛍 Birklik saytini ochish', 'url': 'https://birklik.uz/'},
+                {'text': '📲 Android APK', 'callback_data': 'app'},
+                {'text': '🛍 Saytni ochish', 'url': 'https://birklik.uz/'},
             ],
         ]
     }
@@ -434,10 +435,35 @@ def _send_help(chat_id):
         '/orders — 📦 Buyurtmalarim\n'
         '/promos — 🎁 Promokodlar\n'
         '/profile — 👤 Profilim\n'
+        '/app — 📲 Android ilovani yuklash (APK)\n'
         '/help — 📞 Yordam\n\n'
         '<i>Maslahat: istalgan mahsulot nomini shunchaki chatga yozing!</i>'
     )
     send_telegram_message(chat_id, text, reply_markup=_back_home_keyboard())
+
+
+def _send_app(chat_id, edit_message_id=None):
+    caption = (
+        '📲 <b>Birklik Android ilovasi (.APK)</b>\n\n'
+        '• Telefonda ilova kabi to‘liq ekranda ochiladi\n'
+        '• Telegram orqali 1 bosishda kirish (@BirklikUzBot)\n'
+        '• Saytdagi barcha yangilanishlar avtomatik ko‘rinadi\n'
+        '• Android 6.0+ uchun\n\n'
+        '<i>O‘rnatish: APK ni yuklab oling → faylni oching → «O‘rnatish» ni bosing.</i>'
+    )
+    kb = {
+        'inline_keyboard': [
+            [{'text': '⬇️ birklik.apk yuklab olish', 'url': 'https://birklik.uz/download/birklik.apk'}],
+            [
+                {'text': '🛍 Saytda ochish', 'url': 'https://birklik.uz/'},
+                {'text': '🏠 Bosh menyu', 'callback_data': 'home'},
+            ],
+        ]
+    }
+    if edit_message_id:
+        edit_telegram_media_or_replace(chat_id, edit_message_id, WELCOME_BANNER_URL, caption, reply_markup=kb)
+    else:
+        send_telegram_photo(chat_id, WELCOME_BANNER_URL, caption, reply_markup=kb)
 
 
 @api_view(['GET'])
@@ -582,6 +608,8 @@ def _handle_callback_query(cq):
         _send_orders(chat_id, tg_id)
     elif data == 'profile':
         _send_profile(chat_id, tg_id)
+    elif data == 'app':
+        _send_app(chat_id, edit_message_id=message_id)
     elif data == 'help':
         _send_help(chat_id)
 
@@ -692,6 +720,8 @@ def telegram_webhook_view(request, secret):
         _send_orders(chat_id, tg_id)
     elif cmd == '/profile':
         _send_profile(chat_id, tg_id)
+    elif cmd in ('/app', '/apk', '/download'):
+        _send_app(chat_id)
     elif cmd == '/help':
         _send_help(chat_id)
     elif text and not text.startswith('/'):

@@ -43,6 +43,7 @@ class Command(BaseCommand):
                 {'command': 'orders', 'description': '📦 Buyurtmalarim'},
                 {'command': 'promos', 'description': '🎁 Faol promokodlar'},
                 {'command': 'profile', 'description': '👤 Mening profilim'},
+                {'command': 'app', 'description': '📲 Android APK yuklash'},
                 {'command': 'help', 'description': '📞 Yordam va kontaktlar'},
             ]
         })

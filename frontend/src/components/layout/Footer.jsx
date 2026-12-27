@@ -1,8 +1,10 @@
 import { Link as RouterLink } from 'react-router-dom';
-import { Box, Chip, Container, Divider, Grid, Link, Stack, Typography } from '@mui/material';
+import { Box, Button, Chip, Container, Divider, Grid, Link, Stack, Typography } from '@mui/material';
 import PhoneOutlinedIcon from '@mui/icons-material/PhoneOutlined';
 import EmailOutlinedIcon from '@mui/icons-material/EmailOutlined';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
+import AndroidRoundedIcon from '@mui/icons-material/AndroidRounded';
+import TelegramIcon from '@mui/icons-material/Telegram';
 import ZilqaLogo from './Logo';
 import { useStore } from '../../context/StoreContext';
 
@@ -43,6 +45,31 @@ export function Footer() {
                   ? 'Uzbekistan’s modern marketplace with verified sellers, fast delivery, and fair prices.'
                   : 'Удобный маркетплейс Узбекистана с проверенными продавцами, быстрой доставкой и честными ценами.'}
             </Typography>
+            <Stack direction="row" spacing={1} flexWrap="wrap" gap={1} sx={{ mt: 2.25 }}>
+              <Button
+                component="a"
+                href="/download/birklik.apk"
+                download="birklik.apk"
+                size="small"
+                variant="contained"
+                startIcon={<AndroidRoundedIcon sx={{ fontSize: 18 }} />}
+                sx={{ borderRadius: '10px', px: 1.75, py: 0.75, textTransform: 'none', fontWeight: 700, fontSize: 12.5 }}
+              >
+                {lang === 'UZ' ? 'Android APK yuklash' : lang === 'EN' ? 'Download APK' : 'Скачать APK'}
+              </Button>
+              <Button
+                component="a"
+                href="https://t.me/BirklikUzBot"
+                target="_blank"
+                rel="noopener noreferrer"
+                size="small"
+                variant="outlined"
+                startIcon={<TelegramIcon sx={{ fontSize: 17 }} />}
+                sx={{ borderRadius: '10px', px: 1.5, py: 0.75, textTransform: 'none', fontWeight: 600, fontSize: 12.5 }}
+              >
+                @BirklikUzBot
+              </Button>
+            </Stack>
           </Grid>
 
           <Grid item xs={6} md={2}>
