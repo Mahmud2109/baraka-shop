@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Alert,
@@ -31,10 +31,14 @@ import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import CreditCardOutlinedIcon from '@mui/icons-material/CreditCardOutlined';
 import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
 import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined';
+import MapOutlinedIcon from '@mui/icons-material/MapOutlined';
 import { useStore } from '../context/StoreContext';
 import { CITIES_PVZ, fmtPrice } from '../i18n/translations';
 import { apiRequest } from '../api/client';
 import ProductCard from '../components/ProductCard';
+
+const PvzMapModal = lazy(() => import('../components/PvzMapModal'));
+const PaymentModal = lazy(() => import('../components/PaymentModal'));
 
 export function CartPage() {
   const navigate = useNavigate();
@@ -73,6 +77,8 @@ export function CartPage() {
   const [useBonus, setUseBonus] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [successOrder, setSuccessOrder] = useState(null);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [payOrder, setPayOrder] = useState(null);
 
   // Sync selected PVZ whenever the user changes city
   useEffect(() => {
@@ -188,6 +194,9 @@ export function CartPage() {
       setPromoInput('');
       setUseBonus(false);
       setSuccessOrder(res.order);
+      if (payMethod !== 'cash') {
+        setPayOrder(res.order);
+      }
       if (typeof res.bonus === 'number') {
         setUser((prev) => (prev ? { ...prev, bonus: res.bonus } : prev));
       }
@@ -261,11 +270,31 @@ export function CartPage() {
             <Button variant="contained" size="large" startIcon={<QrCode2Icon />} onClick={() => setQrOrder(successOrder)} sx={{ borderRadius: '10px' }}>
               Показать QR-код
             </Button>
+            {successOrder.paymentMethod !== 'cash' && successOrder.paymentStatus !== 'paid' && (
+              <Button variant="outlined" size="large" color="success" onClick={() => setPayOrder(successOrder)} sx={{ borderRadius: '10px' }}>
+                Оплатить онлайн (sandbox)
+              </Button>
+            )}
             <Button variant="outlined" size="large" onClick={() => navigate('/profile?tab=orders')} sx={{ borderRadius: '10px' }}>
               Мои заказы
             </Button>
           </Stack>
         </Paper>
+
+        {payOrder && (
+          <Suspense fallback={null}>
+            <PaymentModal
+              order={payOrder}
+              onClose={() => setPayOrder(null)}
+              onPaid={(updated, provider) => {
+                setSuccessOrder(updated);
+                setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+                setPayOrder(null);
+                showToast(`Оплачено через ${provider.toUpperCase()} (sandbox)`);
+              }}
+            />
+          </Suspense>
+        )}
 
         {recentProducts.length > 0 && (
           <Box>
@@ -506,19 +535,30 @@ export function CartPage() {
                 </Box>
 
                 {deliveryType === 'pvz' ? (
-                  <TextField
-                    select
-                    size="small"
-                    label={`ПВЗ (${city})`}
-                    value={pvz || (CITIES_PVZ[city] || [])[0] || ''}
-                    onChange={(e) => setPvz(e.target.value)}
-                  >
-                    {(CITIES_PVZ[city] || []).map((loc) => (
-                      <MenuItem key={loc} value={loc}>
-                        {loc}
-                      </MenuItem>
-                    ))}
-                  </TextField>
+                  <>
+                    <TextField
+                      select
+                      size="small"
+                      label={`ПВЗ (${city})`}
+                      value={pvz || (CITIES_PVZ[city] || [])[0] || ''}
+                      onChange={(e) => setPvz(e.target.value)}
+                    >
+                      {(CITIES_PVZ[city] || []).map((loc) => (
+                        <MenuItem key={loc} value={loc}>
+                          {loc}
+                        </MenuItem>
+                      ))}
+                    </TextField>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      startIcon={<MapOutlinedIcon fontSize="small" />}
+                      onClick={() => setMapOpen(true)}
+                      sx={{ borderRadius: '8px', alignSelf: 'flex-start' }}
+                    >
+                      Выбрать на карте
+                    </Button>
+                  </>
                 ) : (
                   <TextField
                     size="small"
@@ -669,6 +709,18 @@ export function CartPage() {
             ))}
           </Grid>
         </Box>
+      )}
+
+      {mapOpen && (
+        <Suspense fallback={null}>
+          <PvzMapModal
+            open={mapOpen}
+            onClose={() => setMapOpen(false)}
+            city={city}
+            selectedPvz={pvz}
+            onSelect={(loc) => setPvz(loc)}
+          />
+        </Suspense>
       )}
     </Container>
   );

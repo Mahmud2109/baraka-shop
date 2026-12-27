@@ -35,6 +35,7 @@ import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined
 import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
 import CardGiftcardOutlinedIcon from '@mui/icons-material/CardGiftcardOutlined';
 import StarRoundedIcon from '@mui/icons-material/StarRounded';
+import NotificationsActiveOutlinedIcon from '@mui/icons-material/NotificationsActiveOutlined';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
 import { useStore } from '../context/StoreContext';
@@ -72,6 +73,7 @@ export function ProductPage() {
   const [questionsList, setQuestionsList] = useState([]);
   const [loadingDetail, setLoadingDetail] = useState(true);
   const [activeImg, setActiveImg] = useState(0);
+  const [selectedVariant, setSelectedVariant] = useState('');
   const [installmentMonths, setInstallmentMonths] = useState(12);
   const [tab, setTab] = useState(0);
   const [revText, setRevText] = useState('');
@@ -120,6 +122,53 @@ export function ProductPage() {
     return () => { active = false; };
   }, [id, pushRecent]);
 
+  useEffect(() => {
+    if (!product) return undefined;
+    const prevTitle = document.title;
+    document.title = `${product.name} — Birklik`;
+    const metaDesc = document.querySelector('meta[name="description"]');
+    const prevDesc = metaDesc?.getAttribute('content') || '';
+    if (metaDesc && product.desc) metaDesc.setAttribute('content', product.desc);
+
+    const ld = {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: product.name,
+      description: product.desc || product.name,
+      image: product.imgs?.length ? product.imgs : [product.img],
+      sku: product.id,
+      brand: { '@type': 'Brand', name: seller?.name || 'Birklik' },
+      offers: {
+        '@type': 'Offer',
+        url: `https://birklik.uz/product/${product.id}`,
+        priceCurrency: 'UZS',
+        price: product.price,
+        availability: (product.stock ?? 0) > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      },
+      aggregateRating: {
+        '@type': 'AggregateRating',
+        ratingValue: product.rating || 5,
+        reviewCount: Math.max(1, product.reviews || 1),
+      },
+    };
+    const script = document.createElement('script');
+    script.type = 'application/ld+json';
+    script.dataset.birklikProductLd = 'true';
+    script.textContent = JSON.stringify(ld);
+    document.head.appendChild(script);
+
+    return () => {
+      document.title = prevTitle;
+      if (metaDesc) metaDesc.setAttribute('content', prevDesc);
+      script.remove();
+    };
+  }, [product, seller]);
+
+  useEffect(() => {
+    const vars = Array.isArray(product?.variants) ? product.variants : [];
+    setSelectedVariant(vars[0]?.label || '');
+  }, [product?.id, product?.variants]);
+
   if (loadingDetail && !product) {
     return (
       <Container maxWidth="xl" sx={{ py: 4 }}>
@@ -149,15 +198,32 @@ export function ProductPage() {
   }
 
   const gallery = product.imgs?.length ? product.imgs : (product.img ? [product.img] : []);
+  const variants = Array.isArray(product.variants) ? product.variants : [];
+  const activeVar = variants.find((v) => v.label === selectedVariant);
+  const effectivePrice = Math.max(1, (product.price || 0) + (activeVar?.priceDelta || 0));
+  const effectiveStock = activeVar?.stock ?? product.stock ?? 0;
   const cartItem = cart.find((i) => i.id === product.id);
   const isWished = wishlist.includes(product.id);
   const isCompared = compareIds.includes(product.id);
-  const monthlyPrice = Math.round(product.price / installmentMonths);
-  const savings = product.oldPrice && product.oldPrice > product.price ? product.oldPrice - product.price : 0;
+  const monthlyPrice = Math.round(effectivePrice / installmentMonths);
+  const savings = product.oldPrice && product.oldPrice > effectivePrice ? product.oldPrice - effectivePrice : 0;
   const disc = savings > 0 ? Math.round((savings / product.oldPrice) * 100) : 0;
-  const cashback = Math.round(product.price * 0.02);
+  const cashback = Math.round(effectivePrice * 0.02);
   const related = products.filter((p) => p.cat === product.cat && p.id !== product.id).slice(0, 5);
-  const outOfStock = (product.stock ?? 0) <= 0;
+  const outOfStock = effectiveStock <= 0;
+
+  const handleAlertSubscribe = async () => {
+    if (!user) return setAuthOpen(true);
+    try {
+      await apiRequest(`/api/products/${encodeURIComponent(product.id)}/alert`, {
+        method: 'POST',
+        body: JSON.stringify({ kind: outOfStock ? 'stock' : 'price', contact: user.email }),
+      });
+      showToast(outOfStock ? 'Сообщим, когда товар появится в наличии' : 'Сообщим о снижении цены');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
 
   const jumpToReviews = () => {
     setTab(1);
@@ -165,7 +231,7 @@ export function ProductPage() {
   };
 
   const handleBuyNow = () => {
-    if (!cartItem) addToCart(product.id);
+    if (!cartItem) addToCart(product.id, selectedVariant);
     navigate('/cart');
   };
 
@@ -438,7 +504,7 @@ export function ProductPage() {
             <Paper sx={{ p: { xs: 2.25, sm: 3 }, borderRadius: '16px', bgcolor: 'background.paper' }}>
               <Stack direction="row" alignItems="baseline" spacing={1.5} flexWrap="wrap" mb={savings > 0 ? 0.6 : 2}>
                 <Typography variant="h4" fontWeight={800} sx={{ fontSize: { xs: 26, sm: 32 }, color: 'text.primary' }}>
-                  {fmtPrice(product.price)}
+                  {fmtPrice(effectivePrice)}
                 </Typography>
                 {savings > 0 && (
                   <Typography variant="body1" color="text.disabled" sx={{ textDecoration: 'line-through' }}>
@@ -446,6 +512,27 @@ export function ProductPage() {
                   </Typography>
                 )}
               </Stack>
+
+              {variants.length > 0 && (
+                <Box mb={2.2}>
+                  <Typography variant="caption" fontWeight={700} color="text.secondary" display="block" mb={0.8}>
+                    Вариант: <Box component="span" sx={{ color: 'text.primary' }}>{selectedVariant}</Box>
+                  </Typography>
+                  <Stack direction="row" spacing={0.75} flexWrap="wrap" gap={0.75}>
+                    {variants.map((v) => (
+                      <Chip
+                        key={v.label}
+                        label={v.label}
+                        clickable
+                        onClick={() => setSelectedVariant(v.label)}
+                        color={selectedVariant === v.label ? 'primary' : 'default'}
+                        variant={selectedVariant === v.label ? 'filled' : 'outlined'}
+                        sx={{ borderRadius: '8px', fontWeight: 600 }}
+                      />
+                    ))}
+                  </Stack>
+                </Box>
+              )}
 
               {savings > 0 && (
                 <Chip
@@ -541,7 +628,7 @@ export function ProductPage() {
                     fullWidth
                     disabled={outOfStock}
                     startIcon={!outOfStock ? <ShoppingBagOutlinedIcon /> : null}
-                    onClick={() => addToCart(product.id)}
+                    onClick={() => addToCart(product.id, selectedVariant)}
                     sx={{ height: 48, borderRadius: '10px', fontSize: 15 }}
                   >
                     {outOfStock ? t('outOfStock') : t('addToCart')}
@@ -610,6 +697,17 @@ export function ProductPage() {
                   Купить сейчас
                 </Button>
               )}
+
+              <Button
+                fullWidth
+                size="small"
+                color="inherit"
+                startIcon={<NotificationsActiveOutlinedIcon fontSize="small" />}
+                onClick={handleAlertSubscribe}
+                sx={{ mt: 1, fontSize: 12.5, color: 'text.secondary' }}
+              >
+                {outOfStock ? 'Сообщить о поступлении' : 'Следить за снижением цены'}
+              </Button>
             </Paper>
 
             {/* Delivery, Guarantee & Bonus Highlights */}

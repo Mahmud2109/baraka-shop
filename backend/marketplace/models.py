@@ -57,6 +57,7 @@ class Product(models.Model):
     bg = models.CharField(max_length=20, default='#F1F5F9')
     badge = models.CharField(max_length=30, null=True, blank=True)
     stock = models.IntegerField(default=15)
+    variants = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -99,6 +100,7 @@ class Order(models.Model):
     city = models.CharField(max_length=60, default='Ташкент')
     pickup_point = models.CharField(max_length=180, blank=True, default='')
     payment_method = models.CharField(max_length=20, default='card')
+    payment_status = models.CharField(max_length=20, default='pending')
     total = models.BigIntegerField(default=0)
     promo_code = models.CharField(max_length=24, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

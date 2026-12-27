@@ -7,7 +7,7 @@ import ZilqaLogo from './Logo';
 import { useStore } from '../context/StoreContext';
 
 export function Footer() {
-  const { t } = useStore();
+  const { t, lang } = useStore();
 
   return (
     <Box
@@ -37,7 +37,11 @@ export function Footer() {
           <Grid item xs={12} md={4}>
             <ZilqaLogo size={38} />
             <Typography variant="body2" color="text.secondary" sx={{ mt: 2, maxWidth: 320, lineHeight: 1.65 }}>
-              Удобный маркетплейс Узбекистана с проверенными продавцами, быстрой доставкой и честными ценами.
+              {lang === 'UZ'
+                ? 'Ishonchli sotuvchilar, tezkor yetkazib berish va halol narxlarga ega O‘zbekiston marketpleysi.'
+                : lang === 'EN'
+                  ? 'Uzbekistan’s modern marketplace with verified sellers, fast delivery, and fair prices.'
+                  : 'Удобный маркетплейс Узбекистана с проверенными продавцами, быстрой доставкой и честными ценами.'}
             </Typography>
           </Grid>
 
@@ -49,7 +53,7 @@ export function Footer() {
               gutterBottom
               sx={{ color: (theme) => (theme.palette.mode === 'dark' ? 'primary.main' : 'primary.dark') }}
             >
-              Покупателям
+              {lang === 'UZ' ? 'Xaridorlarga' : lang === 'EN' ? 'For Buyers' : 'Покупателям'}
             </Typography>
             <Stack spacing={1} mt={1}>
               <Link component={RouterLink} to="/catalog" color="text.secondary" underline="hover" variant="body2">
@@ -75,7 +79,7 @@ export function Footer() {
               gutterBottom
               sx={{ color: (theme) => (theme.palette.mode === 'dark' ? 'primary.main' : 'primary.dark') }}
             >
-              Продавцам
+              {lang === 'UZ' ? 'Sotuvchilarga' : lang === 'EN' ? 'For Sellers' : 'Продавцам'}
             </Typography>
             <Stack spacing={1} mt={1}>
               <Link component={RouterLink} to="/seller-dash" color="text.secondary" underline="hover" variant="body2">
@@ -95,7 +99,7 @@ export function Footer() {
               gutterBottom
               sx={{ color: (theme) => (theme.palette.mode === 'dark' ? 'primary.main' : 'primary.dark') }}
             >
-              Контакты
+              {lang === 'UZ' ? 'Aloqa' : lang === 'EN' ? 'Contacts' : 'Контакты'}
             </Typography>
             <Stack spacing={0.85} mt={1}>
               <Link
@@ -125,7 +129,11 @@ export function Footer() {
                 sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}
               >
                 <LocationOnOutlinedIcon sx={{ fontSize: 16, color: 'primary.main' }} />
-                Ташкент, ул. Амира Темура, 107Б
+                {lang === 'UZ'
+                  ? 'Toshkent, Amir Temur ko‘chasi, 107B'
+                  : lang === 'EN'
+                    ? 'Tashkent, Amir Temur str., 107B'
+                    : 'Ташкент, ул. Амира Темура, 107Б'}
               </Typography>
             </Stack>
           </Grid>
@@ -134,7 +142,7 @@ export function Footer() {
         <Divider sx={{ my: 3.5 }} />
         <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={1.5}>
           <Typography variant="caption" color="text.secondary">
-            © 2026 Birklik. Все права защищены.
+            © 2026 Birklik. {lang === 'UZ' ? 'Barcha huquqlar himoyalangan.' : lang === 'EN' ? 'All rights reserved.' : 'Все права защищены.'}
           </Typography>
           <Stack direction="row" spacing={0.75} flexWrap="wrap" gap={0.75}>
             {['Uzcard', 'Humo', 'Visa', 'Наличные'].map((pm) => (

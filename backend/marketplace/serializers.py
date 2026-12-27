@@ -55,7 +55,7 @@ class ProductSerializer(serializers.ModelSerializer):
         model = Product
         fields = [
             'id', 'name', 'desc', 'cat', 'subcat', 'price', 'oldPrice',
-            'rating', 'reviews', 'img', 'imgs', 'bg', 'sellerId', 'badge', 'stock',
+            'rating', 'reviews', 'img', 'imgs', 'bg', 'sellerId', 'badge', 'stock', 'variants',
         ]
 
 
@@ -81,6 +81,7 @@ class OrderSerializer(serializers.ModelSerializer):
     deliveryType = serializers.CharField(source='delivery_type')
     pickupPoint = serializers.CharField(source='pickup_point')
     paymentMethod = serializers.CharField(source='payment_method')
+    paymentStatus = serializers.CharField(source='payment_status')
     promoCode = serializers.CharField(source='promo_code', allow_null=True)
     items = serializers.SerializerMethodField()
 
@@ -89,7 +90,7 @@ class OrderSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'pickupCode', 'userId', 'userEmail', 'userName', 'date', 'status', 'items',
             'subtotal', 'discount', 'bonusUsed', 'earnedBonus', 'deliveryFee',
-            'deliveryType', 'city', 'pickupPoint', 'paymentMethod', 'total', 'promoCode',
+            'deliveryType', 'city', 'pickupPoint', 'paymentMethod', 'paymentStatus', 'total', 'promoCode',
         ]
 
     def get_userName(self, obj):

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Suspense, lazy, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -12,6 +12,7 @@ import {
 } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import AutoAwesomeRoundedIcon from '@mui/icons-material/AutoAwesomeRounded';
 import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded';
 import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
 import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
@@ -25,12 +26,15 @@ import { HeroSlider } from '../components/HeroSlider';
 import { ProductCardSkeleton } from '../components/ProductCardSkeleton';
 import { ScrollReveal } from '../components/ScrollReveal';
 
+const GiftFinderModal = lazy(() => import('../components/GiftFinderModal'));
+
 export function HomePage() {
   const navigate = useNavigate();
   const theme = useTheme();
   const { products, loading, recentIds, t, getCatLabel, showToast, lang } = useStore();
   const [feedFilter, setFeedFilter] = useState('all');
   const [showAllPopular, setShowAllPopular] = useState(false);
+  const [giftOpen, setGiftOpen] = useState(false);
 
   const isDark = theme.palette.mode === 'dark';
   const primary = theme.palette.primary.main;
@@ -81,10 +85,26 @@ export function HomePage() {
       {/* Value Strip — staggered scroll reveal */}
       <Grid container spacing={2} mb={4.5}>
         {[
-          { icon: <LocalShippingOutlinedIcon />, title: 'Бесплатно в ПВЗ', sub: 'Доставка за 1 день' },
-          { icon: <VerifiedUserOutlinedIcon />, title: '100% оригинал', sub: 'Проверенные продавцы' },
-          { icon: <CreditScoreOutlinedIcon />, title: 'Рассрочка 0%', sub: '3 · 6 · 12 · 24 мес' },
-          { icon: <AutorenewOutlinedIcon />, title: 'Возврат 10 дней', sub: 'Без лишних вопросов' },
+          {
+            icon: <LocalShippingOutlinedIcon />,
+            title: lang === 'UZ' ? 'PVZga bepul' : lang === 'EN' ? 'Free pickup' : 'Бесплатно в ПВЗ',
+            sub: lang === 'UZ' ? '1 kunda yetkazish' : lang === 'EN' ? 'Next-day delivery' : 'Доставка за 1 день',
+          },
+          {
+            icon: <VerifiedUserOutlinedIcon />,
+            title: lang === 'UZ' ? '100% original' : lang === 'EN' ? '100% authentic' : '100% оригинал',
+            sub: lang === 'UZ' ? 'Ishonchli sotuvchilar' : lang === 'EN' ? 'Verified sellers' : 'Проверенные продавцы',
+          },
+          {
+            icon: <CreditScoreOutlinedIcon />,
+            title: lang === 'UZ' ? '0% muddatli to‘lov' : lang === 'EN' ? '0% installments' : 'Рассрочка 0%',
+            sub: lang === 'UZ' ? '3 · 6 · 12 · 24 oy' : lang === 'EN' ? '3 · 6 · 12 · 24 mo' : '3 · 6 · 12 · 24 мес',
+          },
+          {
+            icon: <AutorenewOutlinedIcon />,
+            title: lang === 'UZ' ? '10 kun qaytarish' : lang === 'EN' ? '10-day returns' : 'Возврат 10 дней',
+            sub: lang === 'UZ' ? 'Ortiqcha savollarsiz' : lang === 'EN' ? 'Hassle-free returns' : 'Без лишних вопросов',
+          },
         ].map((item, idx) => (
           <Grid item xs={6} md={3} key={item.title}>
             <ScrollReveal delay={idx * 70} y={18}>
@@ -385,9 +405,17 @@ export function HomePage() {
               </Button>
               <Button
                 variant="contained"
+                startIcon={<AutoAwesomeRoundedIcon fontSize="small" />}
+                onClick={() => setGiftOpen(true)}
+                sx={{ px: 2.3, py: 1, borderRadius: '10px' }}
+              >
+                {lang === 'UZ' ? 'Sovg‘a tanlash' : lang === 'EN' ? 'Gift finder' : 'Подобрать подарок'}
+              </Button>
+              <Button
+                variant="outlined"
                 endIcon={<ArrowForwardIcon />}
                 onClick={() => navigate('/catalog')}
-                sx={{ px: 2.5, py: 1, borderRadius: '10px' }}
+                sx={{ px: 2.3, py: 1, borderRadius: '10px' }}
               >
                 {t('catalog')}
               </Button>
@@ -395,6 +423,12 @@ export function HomePage() {
           </Stack>
         </Paper>
       </ScrollReveal>
+
+      {giftOpen && (
+        <Suspense fallback={null}>
+          <GiftFinderModal open={giftOpen} onClose={() => setGiftOpen(false)} />
+        </Suspense>
+      )}
 
       {/* Recently Viewed */}
       {recentProducts.length > 0 && (

@@ -1,3 +1,4 @@
+import { Suspense, lazy, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Card, IconButton, Tooltip, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
@@ -5,15 +6,19 @@ import FavoriteIcon from '@mui/icons-material/Favorite';
 import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
 import AddShoppingCartOutlinedIcon from '@mui/icons-material/AddShoppingCartOutlined';
 import CompareArrowsIcon from '@mui/icons-material/CompareArrows';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import StarRoundedIcon from '@mui/icons-material/StarRounded';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
 import { useStore } from '../context/StoreContext';
 import { fmtPrice, optimizeImgUrl } from '../i18n/translations';
 
+const QuickViewModal = lazy(() => import('./QuickViewModal'));
+
 export default function ProductCard({ product }) {
   const navigate = useNavigate();
-  const { cart, wishlist, compareIds, addToCart, changeCartQty, toggleWishlist, toggleCompare, t } = useStore();
+  const { cart, wishlist, compareIds, addToCart, changeCartQty, toggleWishlist, toggleCompare, t, lang } = useStore();
+  const [quickOpen, setQuickOpen] = useState(false);
   const cartItem = cart.find((i) => i.id === product.id);
   const inWL = wishlist.includes(product.id);
   const inCmp = compareIds.includes(product.id);
@@ -23,6 +28,7 @@ export default function ProductCard({ product }) {
   const outOfStock = (product.stock ?? 0) <= 0;
 
   return (
+    <>
     <Card
       onClick={() => navigate(`/product/${product.id}`)}
       sx={{
@@ -161,6 +167,30 @@ export default function ProductCard({ product }) {
               }}
             >
               <CompareArrowsIcon sx={{ fontSize: 16 }} />
+            </IconButton>
+          </Tooltip>
+
+          <Tooltip title={lang === 'UZ' ? 'Tez ko‘rish' : lang === 'EN' ? 'Quick view' : 'Быстрый просмотр'} placement="left">
+            <IconButton
+              size="small"
+              aria-label="Quick view"
+              onClick={(e) => { e.stopPropagation(); setQuickOpen(true); }}
+              sx={{
+                width: 32,
+                height: 32,
+                borderRadius: '50%',
+                bgcolor: (theme) => (theme.palette.mode === 'dark' ? 'rgba(15,23,42,0.72)' : 'rgba(255,255,255,0.9)'),
+                color: (theme) => (theme.palette.mode === 'dark' ? '#E2E8F0' : '#475569'),
+                backdropFilter: 'blur(8px)',
+                boxShadow: '0 2px 8px rgba(15,23,42,0.12)',
+                '&:hover': {
+                  bgcolor: (theme) => (theme.palette.mode === 'dark' ? 'rgba(15,23,42,0.92)' : '#FFFFFF'),
+                  color: 'primary.main',
+                  transform: 'scale(1.08)',
+                },
+              }}
+            >
+              <VisibilityOutlinedIcon sx={{ fontSize: 16 }} />
             </IconButton>
           </Tooltip>
         </Box>
@@ -332,5 +362,11 @@ export default function ProductCard({ product }) {
         </Box>
       </Box>
     </Card>
+    {quickOpen && (
+      <Suspense fallback={null}>
+        <QuickViewModal product={product} onClose={() => setQuickOpen(false)} />
+      </Suspense>
+    )}
+    </>
   );
 }

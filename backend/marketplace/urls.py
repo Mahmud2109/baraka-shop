@@ -3,8 +3,10 @@ from . import views
 
 urlpatterns = [
     path('health', views.health_view),
+    path('sitemap.xml', views.sitemap_xml_view),
     path('products', views.products_view),
     path('products/<str:prod_id>', views.product_detail_view),
+    path('products/<str:prod_id>/alert', views.product_alert_view),
     path('sellers', views.sellers_view),
     path('sellers/<str:seller_id>/subscribe', views.seller_subscribe_view),
     path('seller/me', views.seller_me_view),
@@ -20,6 +22,7 @@ urlpatterns = [
     path('user/state', views.user_state_view),
     path('orders', views.orders_view),
     path('orders/<str:order_id>/cancel', views.order_cancel_view),
+    path('orders/<str:order_id>/pay', views.order_pay_view),
     path('seller/orders', views.seller_orders_view),
     path('seller/orders/<str:order_id>/status', views.seller_order_status_view),
     path('reviews', views.reviews_view),

@@ -227,3 +227,38 @@ class ZilqaAPITests(APITestCase):
         empty = self.client.get('/api/seller/me')
         self.assertEqual(empty.status_code, 200)
         self.assertIsNone(empty.data['seller'])
+
+    def test_dynamic_sitemap_includes_products_and_sellers(self):
+        res = self.client.get('/api/sitemap.xml')
+        self.assertEqual(res.status_code, 200)
+        body = res.content.decode('utf-8')
+        self.assertIn('https://birklik.uz/product/p_test', body)
+        self.assertIn('https://birklik.uz/seller/s_test', body)
+
+    def test_variant_price_sandbox_pay_and_alert(self):
+        self.product.variants = [
+            {'label': '256 GB', 'priceDelta': 0, 'stock': 2},
+            {'label': '512 GB', 'priceDelta': 50000, 'stock': 2},
+        ]
+        self.product.save(update_fields=['variants'])
+
+        self._auth(self.buyer)
+        ord_res = self.client.post('/api/orders', {
+            'items': [{'id': 'p_test', 'qty': 1, 'variant': '512 GB'}],
+            'deliveryType': 'pvz',
+            'city': 'Ташкент',
+            'pickupPoint': 'ПВЗ Юнусабад',
+            'paymentMethod': 'card',
+        }, format='json')
+        self.assertEqual(ord_res.status_code, 201)
+        order = ord_res.data['order']
+        self.assertEqual(order['subtotal'], self.product.price + 50000)
+        self.assertEqual(order['paymentStatus'], 'pending')
+
+        pay_res = self.client.post(f"/api/orders/{order['id']}/pay", {'provider': 'payme'}, format='json')
+        self.assertEqual(pay_res.status_code, 200)
+        self.assertEqual(pay_res.data['order']['paymentStatus'], 'paid')
+
+        alert_res = self.client.post('/api/products/p_test/alert', {'kind': 'price', 'contact': 'buyer@zilqa.uz'}, format='json')
+        self.assertEqual(alert_res.status_code, 200)
+        self.assertTrue(alert_res.data['ok'])

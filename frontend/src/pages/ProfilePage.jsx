@@ -193,6 +193,12 @@ export function ProfilePage() {
                         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" gap={0.5}>
                           <Typography fontWeight={800}>Заказ #{ord.id}</Typography>
                           <Chip size="small" label={meta.label} color={meta.color} />
+                          {ord.paymentStatus === 'paid' && (
+                            <Chip size="small" label="Оплачен" color="success" variant="outlined" />
+                          )}
+                          {ord.paymentStatus === 'pending' && ord.status !== 'cancelled' && (
+                            <Chip size="small" label="Ожидает оплаты" color="warning" variant="outlined" />
+                          )}
                         </Stack>
                         <Typography variant="caption" color="text.secondary" display="block" mt={0.4}>
                           {fmtDate(ord.date)} · {ord.pickupPoint || ord.city}
@@ -214,6 +220,37 @@ export function ProfilePage() {
                         )}
                       </Stack>
                     </Stack>
+                    {ord.status !== 'cancelled' && (
+                      <Stack direction="row" alignItems="center" spacing={1} mt={1.5}>
+                        {[
+                          { key: 'processing', label: 'Принят' },
+                          { key: 'shipping', label: 'В пути' },
+                          { key: 'delivered', label: 'Доставлен' },
+                        ].map((step, i, arr) => {
+                          const orderIdx = ['processing', 'shipping', 'delivered'].indexOf(ord.status);
+                          const done = i <= orderIdx;
+                          return (
+                            <Stack key={step.key} direction="row" alignItems="center" spacing={0.75} sx={{ flex: i < arr.length - 1 ? 1 : 'none' }}>
+                              <Box
+                                sx={{
+                                  width: 10,
+                                  height: 10,
+                                  borderRadius: '50%',
+                                  flexShrink: 0,
+                                  bgcolor: done ? 'primary.main' : 'divider',
+                                }}
+                              />
+                              <Typography variant="caption" fontWeight={done ? 700 : 500} color={done ? 'text.primary' : 'text.secondary'} noWrap>
+                                {step.label}
+                              </Typography>
+                              {i < arr.length - 1 && (
+                                <Box sx={{ flex: 1, height: 2, borderRadius: 99, bgcolor: i < orderIdx ? 'primary.main' : 'divider' }} />
+                              )}
+                            </Stack>
+                          );
+                        })}
+                      </Stack>
+                    )}
                     {ord.items?.length > 0 && (
                       <>
                         <Divider sx={{ my: 1.2 }} />

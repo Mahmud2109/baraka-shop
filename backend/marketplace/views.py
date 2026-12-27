@@ -1,16 +1,22 @@
 import base64
 import binascii
 import io
+import json
+import os
 import random
 import re
+import threading
 import time
+import urllib.request
 import uuid
 from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
 
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import transaction
 from django.db.models import F
+from django.http import HttpResponse
 from django.utils import timezone
 from PIL import Image, UnidentifiedImageError
 from rest_framework.authtoken.models import Token
@@ -102,6 +108,84 @@ def _reapply_uncancelled_order(order):
     profile = _get_or_create_profile(order.user)
     profile.bonus = max(0, profile.bonus - order.bonus_used + order.earned_bonus)
     profile.save(update_fields=['bonus'])
+
+
+def _notify_telegram(text):
+    token = os.environ.get('TELEGRAM_BOT_TOKEN', '').strip()
+    chat_id = os.environ.get('TELEGRAM_CHAT_ID', '').strip()
+    if not token or not chat_id:
+        return
+
+    def _send():
+        try:
+            url = f'https://api.telegram.org/bot{token}/sendMessage'
+            payload = json.dumps({'chat_id': chat_id, 'text': text}).encode('utf-8')
+            req = urllib.request.Request(url, data=payload, headers={'Content-Type': 'application/json'})
+            with urllib.request.urlopen(req, timeout=5):
+                pass
+        except Exception:
+            pass
+
+    threading.Thread(target=_send, daemon=True).start()
+
+
+def _resolve_variant_price(product, variant_label):
+    base = int(product.price or 0)
+    if not variant_label or not isinstance(product.variants, list):
+        return base
+    for v in product.variants:
+        if isinstance(v, dict) and str(v.get('label', '')).strip() == variant_label:
+            delta = _safe_int(v.get('priceDelta'), 0) or 0
+            return max(1, base + delta)
+    return base
+
+
+@api_view(['GET'])
+def sitemap_xml_view(request):
+    base = 'https://birklik.uz'
+    urls = [
+        (f'{base}/', 'daily', '1.0'),
+        (f'{base}/catalog', 'daily', '0.9'),
+        (f'{base}/compare', 'weekly', '0.5'),
+        (f'{base}/wishlist', 'weekly', '0.5'),
+    ]
+    for pid in Product.objects.values_list('id', flat=True):
+        urls.append((f'{base}/product/{xml_escape(str(pid))}', 'daily', '0.8'))
+    for sid in Seller.objects.values_list('id', flat=True):
+        urls.append((f'{base}/seller/{xml_escape(str(sid))}', 'weekly', '0.6'))
+
+    body = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    for loc, freq, prio in urls:
+        body.append(f'  <url><loc>{loc}</loc><changefreq>{freq}</changefreq><priority>{prio}</priority></url>')
+    body.append('</urlset>')
+    return HttpResponse('\n'.join(body), content_type='application/xml; charset=utf-8')
+
+
+@api_view(['POST'])
+def product_alert_view(request, prod_id):
+    product = Product.objects.filter(id=prod_id).first()
+    if not product:
+        return Response({'ok': False, 'error': 'Товар не найден'}, status=404)
+    contact = str(request.data.get('contact') or '').strip()[:120]
+    if not contact and request.user.is_authenticated:
+        contact = request.user.email
+    if not contact:
+        return Response({'ok': False, 'error': 'Укажите email или телефон'}, status=400)
+    kind = 'price' if request.data.get('kind') == 'price' else 'stock'
+    if request.user.is_authenticated:
+        profile = _get_or_create_profile(request.user)
+        notes = list(profile.notifications or [])
+        notes.insert(0, {
+            'productId': product.id,
+            'productName': product.name,
+            'kind': kind,
+            'contact': contact,
+            'date': timezone.now().isoformat(),
+        })
+        profile.notifications = notes[:30]
+        profile.save(update_fields=['notifications'])
+    _notify_telegram(f'[Birklik Alert] {kind.upper()} for {product.name} ({product.id}) -> {contact}')
+    return Response({'ok': True, 'message': 'Подписка на уведомление оформлена'})
 
 
 @api_view(['GET'])
@@ -571,8 +655,10 @@ def orders_view(request):
                     {'ok': False, 'error': f'Недостаточно на складе: {p.name} (доступно {p.stock} шт.)'},
                     status=400,
                 )
-            subtotal += p.price * qty
-            resolved.append((p, qty, str(ri.get('variant') or '').strip()[:120]))
+            variant_label = str(ri.get('variant') or '').strip()[:120]
+            unit_price = _resolve_variant_price(p, variant_label)
+            subtotal += unit_price * qty
+            resolved.append((p, qty, variant_label, unit_price))
 
         discount = 0
         applied_promo = None
@@ -594,7 +680,7 @@ def orders_view(request):
             applied_promo = pr.code
 
         # Commit stock deductions and seller order increments only after all validation succeeds
-        for p, qty, _ in resolved:
+        for p, qty, _, _ in resolved:
             p.stock -= qty
             p.save(update_fields=['stock'])
             seller_ids.add(p.seller_id)
@@ -631,15 +717,40 @@ def orders_view(request):
             city=city,
             pickup_point=pickup_point,
             payment_method=payment_method,
+            payment_status='cash_on_delivery' if payment_method == 'cash' else 'pending',
             total=total,
             promo_code=applied_promo,
         )
         OrderItem.objects.bulk_create([
-            OrderItem(order=order, product=p, seller=p.seller, name=p.name, price=p.price, qty=qty, variant=var)
-            for p, qty, var in resolved
+            OrderItem(order=order, product=p, seller=p.seller, name=p.name, price=unit_price, qty=qty, variant=var)
+            for p, qty, var, unit_price in resolved
         ])
 
+    _notify_telegram(
+        f'🛍 Новый заказ #{order.id}\n'
+        f'Покупатель: {request.user.first_name or request.user.username}\n'
+        f'Сумма: {order.total:,} сум\n'
+        f'Доставка: {order.city} — {order.pickup_point}\n'
+        f'Код ПВЗ: {order.pickup_code}'
+    )
     return Response({'ok': True, 'order': OrderSerializer(order).data, 'bonus': profile.bonus}, status=201)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def order_pay_view(request, order_id):
+    order = Order.objects.select_related('user').filter(id=order_id, user=request.user).first()
+    if not order:
+        return Response({'ok': False, 'error': 'Заказ не найден'}, status=404)
+    if order.status == 'cancelled':
+        return Response({'ok': False, 'error': 'Нельзя оплатить отменённый заказ'}, status=400)
+    provider = str(request.data.get('provider') or 'payme').lower()
+    if provider not in ('payme', 'click', 'uzum', 'card'):
+        provider = 'payme'
+    order.payment_status = 'paid'
+    order.save(update_fields=['payment_status'])
+    _notify_telegram(f'✅ Заказ #{order.id} оплачен через {provider.upper()} (sandbox) — {order.total:,} сум')
+    return Response({'ok': True, 'order': OrderSerializer(order).data, 'provider': provider})
 
 
 @api_view(['POST'])
@@ -689,6 +800,7 @@ def seller_order_status_view(request, order_id):
         return Response({'ok': False, 'error': 'Некорректный статус'}, status=400)
     order.status = st
     order.save(update_fields=['status'])
+    _notify_telegram(f'📦 Заказ #{order.id}: статус изменён на "{st}"')
     return Response({'ok': True, 'order': OrderSerializer(order).data})
 
 
@@ -916,6 +1028,7 @@ def admin_order_status_view(request, order_id):
                 _restore_cancelled_order(order)
             elif prev_status == 'cancelled' and st != 'cancelled':
                 _reapply_uncancelled_order(order)
+            _notify_telegram(f'📦 Заказ #{order.id}: статус изменён на "{st}" (админ)')
     return Response({'ok': True, 'order': OrderSerializer(order).data})
 
 

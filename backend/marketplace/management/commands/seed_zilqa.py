@@ -64,13 +64,61 @@ class Command(BaseCommand):
             'p19': 'Складная домашняя дорожка до 16 км/ч с амортизацией и LED-экраном.',
             'p20': 'Надёжные наборные гантели с прорезиненными дисками для дома.',
         }
+        variants_map = {
+            'p1': [
+                {'label': '256 GB · Titanium', 'priceDelta': 0, 'stock': 6},
+                {'label': '512 GB · Titanium', 'priceDelta': 1500000, 'stock': 5},
+                {'label': '1 TB · Black', 'priceDelta': 3200000, 'stock': 3},
+            ],
+            'p2': [
+                {'label': '256 GB · Natural', 'priceDelta': 0, 'stock': 5},
+                {'label': '512 GB · Blue', 'priceDelta': 1800000, 'stock': 4},
+                {'label': '1 TB · Black', 'priceDelta': 3500000, 'stock': 3},
+            ],
+            'p3': [
+                {'label': 'Black', 'priceDelta': 0, 'stock': 10},
+                {'label': 'Silver', 'priceDelta': 100000, 'stock': 8},
+            ],
+            'p4': [
+                {'label': '8/256 GB · Midnight', 'priceDelta': 0, 'stock': 5},
+                {'label': '16/512 GB · Starlight', 'priceDelta': 2800000, 'stock': 4},
+            ],
+            'p9': [
+                {'label': 'M · Graphite', 'priceDelta': 0, 'stock': 6},
+                {'label': 'L · Graphite', 'priceDelta': 0, 'stock': 7},
+                {'label': 'XL · Black', 'priceDelta': 0, 'stock': 5},
+            ],
+            'p10': [
+                {'label': 'S · Ruby', 'priceDelta': 0, 'stock': 7},
+                {'label': 'M · Ruby', 'priceDelta': 0, 'stock': 8},
+                {'label': 'L · Emerald', 'priceDelta': 0, 'stock': 7},
+            ],
+            'p11': [
+                {'label': '40 EU · Red', 'priceDelta': 0, 'stock': 4},
+                {'label': '41 EU · Red', 'priceDelta': 0, 'stock': 5},
+                {'label': '42 EU · Red', 'priceDelta': 0, 'stock': 3},
+                {'label': '43 EU · Black', 'priceDelta': 0, 'stock': 3},
+            ],
+            'p12': [
+                {'label': '3 года', 'priceDelta': 0, 'stock': 12},
+                {'label': '4 года', 'priceDelta': 0, 'stock': 13},
+            ],
+            'p14': [
+                {'label': '50 ml', 'priceDelta': -450000, 'stock': 6},
+                {'label': '100 ml', 'priceDelta': 0, 'stock': 5},
+            ],
+            'p17': [
+                {'label': '1.5-сп · Snow', 'priceDelta': -80000, 'stock': 15},
+                {'label': '2-сп · Ivory', 'priceDelta': 0, 'stock': 15},
+            ],
+        }
         for pid, name, cat, subcat, price, old_p, rating, rev, img, imgs, sid, badge, stock in products_data:
             Product.objects.update_or_create(
                 id=pid,
                 defaults={
                     'name': name, 'desc': descriptions.get(pid, ''), 'cat': cat, 'subcat': subcat, 'price': price, 'old_price': old_p,
                     'rating': rating, 'reviews_count': rev, 'img': img, 'imgs': imgs,
-                    'seller_id': sid, 'badge': badge, 'stock': stock,
+                    'seller_id': sid, 'badge': badge, 'stock': stock, 'variants': variants_map.get(pid, []),
                 },
             )
 

@@ -45,6 +45,7 @@ import { useStore } from '../context/StoreContext';
 import { CATEGORIES, fmtPrice } from '../i18n/translations';
 import { THEME_ACCENTS } from '../theme/theme';
 import { getClickOrigin } from '../theme/themeTransition';
+import { PwaInstallButton } from './PwaInstallButton';
 import ZilqaLogo from './Logo';
 
 export function Header() {
@@ -78,6 +79,24 @@ export function Header() {
   const [themeAnchor, setThemeAnchor] = useState(null);
   const [langAnchor, setLangAnchor] = useState(null);
   const [userAnchor, setUserAnchor] = useState(null);
+  const [searchHistory, setSearchHistory] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('zilqa_search_hist') || '[]');
+      return Array.isArray(saved) ? saved.slice(0, 6) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const saveSearchHistory = (term) => {
+    const clean = term.trim();
+    if (!clean) return;
+    setSearchHistory((prev) => {
+      const next = [clean, ...prev.filter((x) => x.toLowerCase() !== clean.toLowerCase())].slice(0, 6);
+      try { localStorage.setItem('zilqa_search_hist', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (location.pathname === '/catalog') {
@@ -98,6 +117,7 @@ export function Header() {
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
+    saveSearchHistory(query);
     setSearchFocused(false);
     setDrawerOpen(false);
     navigate(query.trim() ? `/catalog?q=${encodeURIComponent(query.trim())}` : '/catalog');
@@ -164,6 +184,7 @@ export function Header() {
               </Stack>
 
               <Stack direction="row" spacing={1.5} alignItems="center">
+                <PwaInstallButton />
                 <Button
                   size="small"
                   color="inherit"
@@ -279,6 +300,82 @@ export function Header() {
               <IconButton type="submit" size="small" color="primary" aria-label={t('search')}>
                 <SearchIcon />
               </IconButton>
+
+              {searchFocused && !query.trim() && (
+                <Paper
+                  elevation={8}
+                  sx={{
+                    position: 'absolute',
+                    top: '100%',
+                    left: 0,
+                    right: 0,
+                    mt: 1,
+                    p: 1.75,
+                    zIndex: 1300,
+                    borderRadius: '10px',
+                  }}
+                >
+                  {searchHistory.length > 0 && (
+                    <Box mb={1.25}>
+                      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={0.75}>
+                        <Typography variant="caption" fontWeight={700} color="text.secondary">
+                          {lang === 'UZ' ? 'OXIRGI QIDIRUVLAR' : lang === 'EN' ? 'RECENT SEARCHES' : 'НЕДАВНИЕ ЗАПРОСЫ'}
+                        </Typography>
+                        <Button
+                          size="small"
+                          sx={{ fontSize: 11, py: 0, minWidth: 'auto' }}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setSearchHistory([]);
+                            try { localStorage.removeItem('zilqa_search_hist'); } catch {}
+                          }}
+                        >
+                          {lang === 'UZ' ? 'Tozalash' : lang === 'EN' ? 'Clear' : 'Очистить'}
+                        </Button>
+                      </Stack>
+                      <Stack direction="row" spacing={0.75} flexWrap="wrap" gap={0.75}>
+                        {searchHistory.map((item) => (
+                          <Button
+                            key={item}
+                            size="small"
+                            variant="outlined"
+                            sx={{ borderRadius: '8px', py: 0.25, px: 1.2, fontSize: 12 }}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              setQuery(item);
+                              setSearchFocused(false);
+                              navigate(`/catalog?q=${encodeURIComponent(item)}`);
+                            }}
+                          >
+                            {item}
+                          </Button>
+                        ))}
+                      </Stack>
+                    </Box>
+                  )}
+                  <Typography variant="caption" fontWeight={700} color="text.secondary" display="block" mb={0.75}>
+                    {lang === 'UZ' ? 'OMMABOP' : lang === 'EN' ? 'POPULAR' : 'ПОПУЛЯРНОЕ'}
+                  </Typography>
+                  <Stack direction="row" spacing={0.75} flexWrap="wrap" gap={0.75}>
+                    {['iPhone', 'Samsung', 'Nike', 'Xiaomi', 'Chanel', 'MacBook'].map((tag) => (
+                      <Button
+                        key={tag}
+                        size="small"
+                        sx={{ borderRadius: '8px', py: 0.25, px: 1.2, fontSize: 12, bgcolor: 'action.hover' }}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          saveSearchHistory(tag);
+                          setQuery(tag);
+                          setSearchFocused(false);
+                          navigate(`/catalog?q=${encodeURIComponent(tag)}`);
+                        }}
+                      >
+                        {tag}
+                      </Button>
+                    ))}
+                  </Stack>
+                </Paper>
+              )}
 
               {searchFocused && suggestions.length > 0 && (
                 <Paper
