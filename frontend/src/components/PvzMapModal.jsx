@@ -101,7 +101,7 @@ export default function PvzMapModal({ open, onClose, city, selectedPvz, onSelect
               sx={{
                 borderRadius: '14px',
                 overflow: 'hidden',
-                height: { xs: 280, md: 360 },
+                height: { xs: 280, md: 340 },
                 bgcolor: 'action.hover',
               }}
             >
@@ -110,10 +110,29 @@ export default function PvzMapModal({ open, onClose, city, selectedPvz, onSelect
                 src={mapEmbedUrl(lat, lon)}
                 width="100%"
                 height="100%"
-                style={{ border: 0, display: 'block' }}
+                referrerPolicy="no-referrer-when-downgrade"
+                style={{ border: 0, display: 'block', background: '#E2E8F0' }}
                 loading="lazy"
               />
             </Box>
+            <Stack direction="row" spacing={1.5} justifyContent="flex-end" mt={1}>
+              <Button
+                size="small"
+                href={`https://yandex.uz/maps/?pt=${lon},${lat}&z=15&l=map`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Яндекс.Карты ↗
+              </Button>
+              <Button
+                size="small"
+                href={`https://www.google.com/maps/search/?api=1&query=${lat},${lon}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Google Карты ↗
+              </Button>
+            </Stack>
           </Grid>
         </Grid>
       </DialogContent>
