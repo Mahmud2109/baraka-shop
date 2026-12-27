@@ -3,36 +3,441 @@ import secrets
 from datetime import timedelta
 from html import escape as html_escape
 
+from django.db.models import Count, F, Q
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from marketplace.models import Order, TelegramAuthSession, UserProfile
+from marketplace.models import Order, Product, PromoCode, TelegramAuthSession, UserProfile
 from marketplace.serializers import serialize_user
 from marketplace.services.telegram import (
+    PAYMENT_LABELS,
+    STATUS_LABELS,
+    STATUS_PROGRESS,
+    WELCOME_BANNER_URL,
+    answer_callback_query,
+    edit_telegram_media_or_replace,
+    format_sum,
     get_bot_config,
     get_or_create_telegram_user,
+    resolve_public_image_url,
     send_telegram_message,
+    send_telegram_photo,
     verify_widget_data,
 )
 
-STATUS_LABELS = {
-    'processing': '⏳ Qabul qilindi (В обработке)',
-    'shipping': '🚚 Yo‘lda (В пути)',
-    'delivered': '✅ Yetkazildi (Доставлен)',
-    'cancelled': '❌ Bekor qilindi (Отменён)',
+CATEGORY_EMOJI = {
+    'Электроника': '📱',
+    'Одежда': '👕',
+    'Обувь': '👟',
+    'Красота': '✨',
+    'Дом': '🏠',
+    'Спорт': '🏋️',
+    'Детские товары': '🧸',
+    'Аксессуары': '🎧',
+    'Продукты': '🛒',
 }
 
 
 def _main_keyboard():
     return {
         'inline_keyboard': [
-            [{'text': '🛍 Birklik ochish', 'url': 'https://birklik.uz/'}],
-            [{'text': '📦 Buyurtmalarim', 'url': 'https://birklik.uz/profile?tab=orders'}],
+            [
+                {'text': '🔥 Chegirmalar', 'callback_data': 'deals:0'},
+                {'text': '🛍 Katalog', 'callback_data': 'catalog'},
+            ],
+            [
+                {'text': '📦 Buyurtmalarim', 'callback_data': 'orders'},
+                {'text': '🎁 Promokodlar', 'callback_data': 'promos'},
+            ],
+            [
+                {'text': '👤 Profilim', 'callback_data': 'profile'},
+                {'text': '📞 Yordam', 'callback_data': 'help'},
+            ],
+            [
+                {'text': '🛍 Birklik saytini ochish', 'url': 'https://birklik.uz/'},
+            ],
         ]
     }
+
+
+def _back_home_keyboard():
+    return {
+        'inline_keyboard': [
+            [
+                {'text': '🔥 Chegirmalar', 'callback_data': 'deals:0'},
+                {'text': '🛍 Katalog', 'callback_data': 'catalog'},
+            ],
+            [
+                {'text': '🏠 Bosh menyu', 'callback_data': 'home'},
+                {'text': '🌐 Birklik.uz', 'url': 'https://birklik.uz/'},
+            ],
+        ]
+    }
+
+
+def _product_photo_url(product):
+    if not product:
+        return ''
+    candidates = [product.img]
+    if isinstance(product.imgs, list):
+        candidates.extend(product.imgs)
+    for url in candidates:
+        resolved = resolve_public_image_url(url)
+        if resolved:
+            return resolved
+    return ''
+
+
+def _format_product_caption(product, prefix='✨'):
+    discount_line = ''
+    if product.old_price and product.old_price > product.price:
+        pct = round((product.old_price - product.price) * 100 / product.old_price)
+        discount_line = (
+            f'<s>{format_sum(product.old_price)}</s>  '
+            f'<b>{format_sum(product.price)}</b>  🔥 <b>-{pct}%</b>'
+        )
+    else:
+        discount_line = f'<b>{format_sum(product.price)}</b>'
+
+    badge = f'  •  <i>{html_escape(product.badge)}</i>' if product.badge else ''
+    desc = f'\n\n{html_escape(product.desc)}' if product.desc else ''
+    stock_text = f'✅ Sotuvda: {product.stock} dona' if product.stock > 0 else '❌ Tugagan'
+    cat_emoji = CATEGORY_EMOJI.get(product.cat, '🏷')
+
+    return (
+        f'{prefix} <b>{html_escape(product.name)}</b>\n'
+        f'{cat_emoji} {html_escape(product.cat)}{badge}\n\n'
+        f'💰 {discount_line}\n'
+        f'⭐ {product.rating:.1f} ({product.reviews_count} ta sharh)  •  {stock_text}'
+        f'{desc}'
+    )
+
+
+def _product_carousel_keyboard(product, idx, total, nav_prefix):
+    rows = [
+        [{'text': '🛒 Mahsulotni ochish', 'url': f'https://birklik.uz/product/{product.id}'}]
+    ]
+    if total > 1:
+        prev_idx = (idx - 1) % total
+        next_idx = (idx + 1) % total
+        rows.append([
+            {'text': '⬅️ Oldingi', 'callback_data': f'{nav_prefix}:{prev_idx}'},
+            {'text': f'{idx + 1}/{total}', 'callback_data': 'noop'},
+            {'text': 'Keyingi ➡️', 'callback_data': f'{nav_prefix}:{next_idx}'},
+        ])
+    rows.append([
+        {'text': '🛍 Katalog', 'callback_data': 'catalog'},
+        {'text': '🏠 Bosh menyu', 'callback_data': 'home'},
+    ])
+    return {'inline_keyboard': rows}
+
+
+def _send_welcome(chat_id, first_name='', edit_message_id=None):
+    greeting_name = f', {html_escape(first_name)}' if first_name else ''
+    caption = (
+        f'✨ <b>Birklik rasmiy botiga xush kelibsiz{greeting_name}!</b>\n\n'
+        'O‘zbekistonning zamonaviy marketpleysi endi Telegram’da:\n'
+        '• 🔥 <b>Chegirmalar</b> — rasmlar va narxlar bilan\n'
+        '• 🛍 <b>Katalog</b> va tez <b>qidiruv</b> (istalgan so‘z yozing)\n'
+        '• 📦 <b>Buyurtmalar</b> holati va PVZ kodi\n'
+        '• 🎁 <b>Faol promokodlar</b>\n'
+        '• 🔐 <b>1 bosishda kirish</b> saytga'
+    )
+    if edit_message_id:
+        edit_telegram_media_or_replace(
+            chat_id,
+            edit_message_id,
+            WELCOME_BANNER_URL,
+            caption,
+            reply_markup=_main_keyboard(),
+        )
+    else:
+        send_telegram_photo(
+            chat_id,
+            WELCOME_BANNER_URL,
+            caption,
+            reply_markup=_main_keyboard(),
+        )
+
+
+def _send_deals(chat_id, idx=0, edit_message_id=None):
+    qs = list(
+        Product.objects.filter(old_price__isnull=False, old_price__gt=F('price'), stock__gt=0)
+        .order_by('-rating', 'price')[:12]
+    )
+    if not qs:
+        qs = list(Product.objects.filter(stock__gt=0).order_by('-rating')[:8])
+    if not qs:
+        send_telegram_message(chat_id, '📭 Hozircha chegirmali mahsulotlar yo‘q.', reply_markup=_back_home_keyboard())
+        return
+    idx = idx % len(qs)
+    product = qs[idx]
+    caption = _format_product_caption(product, prefix='🔥')
+    photo = _product_photo_url(product)
+    kb = _product_carousel_keyboard(product, idx, len(qs), 'deals')
+    if edit_message_id:
+        edit_telegram_media_or_replace(chat_id, edit_message_id, photo, caption, reply_markup=kb)
+    else:
+        send_telegram_photo(chat_id, photo, caption, reply_markup=kb)
+
+
+def _get_categories():
+    return list(
+        Product.objects.values('cat')
+        .annotate(cnt=Count('id'))
+        .order_by('-cnt', 'cat')
+    )
+
+
+def _send_catalog(chat_id, edit_message_id=None):
+    cats = _get_categories()
+    if not cats:
+        send_telegram_message(chat_id, '📭 Katalog hozircha bo‘sh.', reply_markup=_back_home_keyboard())
+        return
+    text = (
+        '🛍 <b>Birklik katalogi</b>\n\n'
+        'Kategoriyani tanlang — mahsulotlarni rasm va narxi bilan ko‘rsatamiz:\n'
+        '<i>Yoki istalgan mahsulot nomini chatga yozib qidiring 🔍</i>'
+    )
+    rows = []
+    for i in range(0, len(cats), 2):
+        pair = cats[i:i + 2]
+        row = []
+        for offset, c in enumerate(pair):
+            cat_name = c['cat']
+            emoji = CATEGORY_EMOJI.get(cat_name, '🏷')
+            row.append({
+                'text': f"{emoji} {cat_name} ({c['cnt']})",
+                'callback_data': f'cat:{i + offset}:0',
+            })
+        rows.append(row)
+    rows.append([
+        {'text': '🔥 Chegirmalar', 'callback_data': 'deals:0'},
+        {'text': '🏠 Bosh menyu', 'callback_data': 'home'},
+    ])
+    kb = {'inline_keyboard': rows}
+    if edit_message_id:
+        edit_telegram_media_or_replace(chat_id, edit_message_id, WELCOME_BANNER_URL, text, reply_markup=kb)
+    else:
+        send_telegram_photo(chat_id, WELCOME_BANNER_URL, text, reply_markup=kb)
+
+
+def _send_category_product(chat_id, cat_idx, item_idx=0, edit_message_id=None):
+    cats = _get_categories()
+    if not cats:
+        _send_catalog(chat_id, edit_message_id=edit_message_id)
+        return
+    cat_idx = cat_idx % len(cats)
+    cat_name = cats[cat_idx]['cat']
+    items = list(Product.objects.filter(cat=cat_name).order_by('-rating', 'price')[:12])
+    if not items:
+        send_telegram_message(chat_id, '📭 Bu kategoriyada hozircha mahsulot yo‘q.', reply_markup=_back_home_keyboard())
+        return
+    item_idx = item_idx % len(items)
+    product = items[item_idx]
+    emoji = CATEGORY_EMOJI.get(cat_name, '🏷')
+    caption = _format_product_caption(product, prefix=emoji)
+    photo = _product_photo_url(product)
+    kb = _product_carousel_keyboard(product, item_idx, len(items), f'cat:{cat_idx}')
+    if edit_message_id:
+        edit_telegram_media_or_replace(chat_id, edit_message_id, photo, caption, reply_markup=kb)
+    else:
+        send_telegram_photo(chat_id, photo, caption, reply_markup=kb)
+
+
+def _send_search(chat_id, query):
+    q = (query or '').strip()
+    if not q:
+        send_telegram_message(
+            chat_id,
+            '🔍 <b>Mahsulot qidirish</b>\n\n'
+            'Shunchaki mahsulot nomini yozing yoki:\n'
+            '<code>/search iphone</code>\n'
+            '<code>/search krossovka</code>',
+            reply_markup=_back_home_keyboard(),
+        )
+        return
+
+    matches = list(
+        Product.objects.filter(
+            Q(name__icontains=q) | Q(desc__icontains=q) | Q(cat__icontains=q) | Q(subcat__icontains=q)
+        ).order_by('-rating', 'price')[:6]
+    )
+    if not matches:
+        send_telegram_message(
+            chat_id,
+            f'😕 «<b>{html_escape(q)}</b>» bo‘yicha mahsulot topilmadi.\n'
+            'Boshqa so‘z bilan urinib ko‘ring yoki katalogdan tanlang.',
+            reply_markup=_back_home_keyboard(),
+        )
+        return
+
+    top = matches[0]
+    caption = _format_product_caption(top, prefix='🔍')
+    if len(matches) > 1:
+        extra = '\n\n<b>Yana topildi:</b>\n' + '\n'.join(
+            f'• {html_escape(p.name)} — <b>{format_sum(p.price)}</b>' for p in matches[1:5]
+        )
+        caption += extra
+    rows = [[{'text': f'🛒 {top.name[:28]}', 'url': f'https://birklik.uz/product/{top.id}'}]]
+    for p in matches[1:4]:
+        rows.append([{'text': f'↗️ {p.name[:26]} — {format_sum(p.price)}', 'url': f'https://birklik.uz/product/{p.id}'}])
+    rows.append([
+        {'text': '🛍 Katalog', 'callback_data': 'catalog'},
+        {'text': '🏠 Bosh menyu', 'callback_data': 'home'},
+    ])
+    send_telegram_photo(chat_id, _product_photo_url(top), caption, reply_markup={'inline_keyboard': rows})
+
+
+def _send_promos(chat_id, edit_message_id=None):
+    promos = list(PromoCode.objects.filter(active=True).order_by('-value')[:8])
+    if promos:
+        lines = ['🎁 <b>Faol promokodlar Birklik:</b>\n<i>Nusxalash uchun kod ustiga bosing 👇</i>\n']
+        for p in promos:
+            benefit = f'-{p.value}%' if p.promo_type == 'percent' else f'-{format_sum(p.value)}'
+            min_txt = f' (min. {format_sum(p.min_order)})' if p.min_order else ''
+            desc_txt = f'\n   {html_escape(p.desc)}' if p.desc else ''
+            lines.append(f'• <code>{html_escape(p.code)}</code> — <b>{benefit}</b>{min_txt}{desc_txt}')
+        text = '\n'.join(lines)
+    else:
+        text = (
+            '🎁 <b>Faol promokodlar Birklik:</b>\n\n'
+            '• <code>BIRKLIK10</code> — <b>-10%</b> barcha buyurtmalarga\n'
+            '• <code>WELCOME15</code> — <b>-15%</b> birinchi buyurtmaga\n'
+            '• <code>SALE50</code> — <b>-50 000 so‘m</b> chegirma'
+        )
+    kb = {
+        'inline_keyboard': [
+            [{'text': '🛒 Savatga o‘tish', 'url': 'https://birklik.uz/cart'}],
+            [
+                {'text': '🔥 Chegirmalar', 'callback_data': 'deals:0'},
+                {'text': '🏠 Bosh menyu', 'callback_data': 'home'},
+            ],
+        ]
+    }
+    if edit_message_id:
+        edit_telegram_media_or_replace(chat_id, edit_message_id, WELCOME_BANNER_URL, text, reply_markup=kb)
+    else:
+        send_telegram_photo(chat_id, WELCOME_BANNER_URL, text, reply_markup=kb)
+
+
+def _send_orders(chat_id, tg_id, edit_message_id=None):
+    prof = UserProfile.objects.select_related('user').filter(telegram_id=tg_id).first()
+    if not prof:
+        text = (
+            '📦 <b>Buyurtmalarim</b>\n\n'
+            'Sizning Telegram hali Birklik hisobiga ulanmagan.\n'
+            'Saytdagi <b>«Войти → Telegram»</b> tugmasi orqali 1 bosishda ulang!'
+        )
+        kb = {
+            'inline_keyboard': [
+                [{'text': '🔐 Birklik’ga kirish', 'url': 'https://birklik.uz/'}],
+                [{'text': '🏠 Bosh menyu', 'callback_data': 'home'}],
+            ]
+        }
+        send_telegram_message(chat_id, text, reply_markup=kb)
+        return
+
+    orders = list(Order.objects.prefetch_related('items').filter(user=prof.user)[:5])
+    if not orders:
+        text = (
+            '📭 <b>Hozircha buyurtmalaringiz yo‘q.</b>\n\n'
+            'Chegirmalar va katalogdan yoqqan mahsulotni tanlab, 1 klikda buyurtma bering!'
+        )
+        send_telegram_message(chat_id, text, reply_markup=_back_home_keyboard())
+        return
+
+    lines = ['📦 <b>Oxirgi buyurtmalaringiz:</b>\n']
+    for o in orders:
+        st = STATUS_LABELS.get(o.status, o.status)
+        prog = STATUS_PROGRESS.get(o.status, '')
+        pay = PAYMENT_LABELS.get(o.payment_status, o.payment_status)
+        item_cnt = sum(i.qty for i in o.items.all())
+        lines.append(
+            f'━━━━━━━━━━━━━━━━\n'
+            f'🧾 <b>#{html_escape(o.id)}</b> — <b>{format_sum(o.total)}</b> ({item_cnt} dona)\n'
+            f'{st}\n'
+            f'{prog}\n'
+            f'To‘lov: {pay}\n'
+            f'📍 {html_escape(o.city)} — {html_escape(o.pickup_point or "PVZ")}\n'
+            f'🔑 PVZ kodi: <code>{html_escape(o.pickup_code)}</code>'
+        )
+    kb = {
+        'inline_keyboard': [
+            [{'text': '📦 Saytda batafsil', 'url': 'https://birklik.uz/profile?tab=orders'}],
+            [
+                {'text': '🔥 Chegirmalar', 'callback_data': 'deals:0'},
+                {'text': '🏠 Bosh menyu', 'callback_data': 'home'},
+            ],
+        ]
+    }
+    send_telegram_message(chat_id, '\n'.join(lines), reply_markup=kb)
+
+
+def _send_profile(chat_id, tg_id):
+    prof = UserProfile.objects.select_related('user').filter(telegram_id=tg_id).first()
+    if not prof:
+        send_telegram_message(
+            chat_id,
+            '👤 <b>Mening profilim</b>\n\n'
+            'Telegram hisobingiz Birklik profiliga ulanmagan.\n'
+            'Saytda <b>«Войти → Telegram»</b> tugmasini bosing — bonuslar va buyurtmalar shu yerda ko‘rinadi.',
+            reply_markup={
+                'inline_keyboard': [
+                    [{'text': '🔐 Saytda ulash', 'url': 'https://birklik.uz/profile'}],
+                    [{'text': '🏠 Bosh menyu', 'callback_data': 'home'}],
+                ]
+            },
+        )
+        return
+
+    user = prof.user
+    orders_cnt = Order.objects.filter(user=user).count()
+    full_name = f"{user.first_name} {prof.surname}".strip() or user.username
+    tg_handle = f'@{html_escape(prof.telegram_username)}' if prof.telegram_username else 'Ulangan ✅'
+    text = (
+        f'👤 <b>{html_escape(full_name)}</b>\n'
+        f'━━━━━━━━━━━━━━━━\n'
+        f'💬 Telegram: {tg_handle}\n'
+        f'🏙 Shahar: {html_escape(prof.city)}\n'
+        f'💎 Bonuslar: <b>{format_sum(prof.bonus)}</b>\n'
+        f'📦 Buyurtmalar: <b>{orders_cnt} ta</b>\n'
+        f'🔔 Bildirishnomalar: <b>yoqilgan</b>'
+    )
+    kb = {
+        'inline_keyboard': [
+            [{'text': '👤 Profilni ochish', 'url': 'https://birklik.uz/profile'}],
+            [
+                {'text': '📦 Buyurtmalarim', 'callback_data': 'orders'},
+                {'text': '🏠 Bosh menyu', 'callback_data': 'home'},
+            ],
+        ]
+    }
+    send_telegram_message(chat_id, text, reply_markup=kb)
+
+
+def _send_help(chat_id):
+    text = (
+        '📞 <b>Birklik — Yordam va ma’lumot</b>\n\n'
+        '🚚 <b>Yetkazib berish:</b> PVZ ga bepul (1–2 kun) yoki kuryer bilan\n'
+        '💳 <b>To‘lov:</b> Payme, Click, Uzum, karta yoki naqd\n'
+        '↩️ <b>Qaytarish:</b> 10 kun ichida oson qaytarish\n'
+        '🌐 <b>Sayt:</b> https://birklik.uz/\n\n'
+        '<b>Bot buyruqlari:</b>\n'
+        '/start — Bosh menyu\n'
+        '/deals — 🔥 Chegirmalar (rasmlar bilan)\n'
+        '/catalog — 🛍 Katalog\n'
+        '/search <i>so‘z</i> — 🔍 Qidirish\n'
+        '/orders — 📦 Buyurtmalarim\n'
+        '/promos — 🎁 Promokodlar\n'
+        '/profile — 👤 Profilim\n'
+        '/help — 📞 Yordam\n\n'
+        '<i>Maslahat: istalgan mahsulot nomini shunchaki chatga yozing!</i>'
+    )
+    send_telegram_message(chat_id, text, reply_markup=_back_home_keyboard())
 
 
 @api_view(['GET'])
@@ -135,6 +540,52 @@ def telegram_unlink_view(request):
     return Response({'ok': True, 'user': serialize_user(request.user)})
 
 
+def _handle_callback_query(cq):
+    cq_id = cq.get('id')
+    data = str(cq.get('data') or '').strip()
+    sender = cq.get('from') or {}
+    msg = cq.get('message') or {}
+    chat = msg.get('chat') or {}
+    chat_id = chat.get('id')
+    message_id = msg.get('message_id')
+    tg_id = sender.get('id')
+    first_name = str(sender.get('first_name') or '')
+
+    if data == 'noop':
+        answer_callback_query(cq_id)
+        return
+    answer_callback_query(cq_id)
+    if not chat_id or not tg_id:
+        return
+
+    if data == 'home':
+        _send_welcome(chat_id, first_name=first_name, edit_message_id=message_id)
+    elif data.startswith('deals:'):
+        try:
+            idx = int(data.split(':', 1)[1])
+        except ValueError:
+            idx = 0
+        _send_deals(chat_id, idx=idx, edit_message_id=message_id)
+    elif data == 'catalog':
+        _send_catalog(chat_id, edit_message_id=message_id)
+    elif data.startswith('cat:'):
+        parts = data.split(':')
+        try:
+            cat_idx = int(parts[1])
+            item_idx = int(parts[2]) if len(parts) > 2 else 0
+        except ValueError:
+            cat_idx, item_idx = 0, 0
+        _send_category_product(chat_id, cat_idx, item_idx, edit_message_id=message_id)
+    elif data == 'promos':
+        _send_promos(chat_id, edit_message_id=message_id)
+    elif data == 'orders':
+        _send_orders(chat_id, tg_id)
+    elif data == 'profile':
+        _send_profile(chat_id, tg_id)
+    elif data == 'help':
+        _send_help(chat_id)
+
+
 @api_view(['POST'])
 def telegram_webhook_view(request, secret):
     cfg = get_bot_config()
@@ -147,6 +598,10 @@ def telegram_webhook_view(request, secret):
         return Response({'ok': False}, status=403)
 
     update = request.data if isinstance(request.data, dict) else {}
+    if 'callback_query' in update and isinstance(update['callback_query'], dict):
+        _handle_callback_query(update['callback_query'])
+        return Response({'ok': True})
+
     message = update.get('message') or {}
     chat = message.get('chat') or {}
     sender = message.get('from') or {}
@@ -216,46 +671,32 @@ def telegram_webhook_view(request, secret):
             session.token_key = tok.key
             session.status = 'verified'
             session.save(update_fields=['user', 'token_key', 'status'])
-            send_telegram_message(chat_id, msg, reply_markup=_main_keyboard())
+            send_telegram_photo(chat_id, WELCOME_BANNER_URL, msg, reply_markup=_main_keyboard())
             return Response({'ok': True})
 
-        send_telegram_message(
-            chat_id,
-            '👋 <b>Birklik rasmiy botiga xush kelibsiz!</b>\n\n'
-            '• Buyurtmalar bo‘yicha bildirishnomalar\n'
-            '• Birklik’ga Telegram orqali 1 bosishda kirish\n\n'
-            'Buyurtmalaringizni ko‘rish uchun /orders buyrug‘ini yuboring.',
-            reply_markup=_main_keyboard(),
-        )
+        _send_welcome(chat_id, first_name=first_name)
         return Response({'ok': True})
 
-    if text.startswith('/orders'):
-        prof = UserProfile.objects.select_related('user').filter(telegram_id=tg_id).first()
-        if not prof:
-            send_telegram_message(
-                chat_id,
-                'Sizning Telegram hali Birklik hisobiga ulanmagan.\nSaytdagi «Войти → Telegram» tugmasini bosing.',
-                reply_markup=_main_keyboard(),
-            )
-            return Response({'ok': True})
-        orders = Order.objects.filter(user=prof.user)[:5]
-        if not orders:
-            send_telegram_message(chat_id, '📭 Hozircha buyurtmalaringiz yo‘q.', reply_markup=_main_keyboard())
-            return Response({'ok': True})
-        lines = ['📦 <b>Oxirgi buyurtmalaringiz:</b>\n']
-        for o in orders:
-            st = STATUS_LABELS.get(o.status, o.status)
-            lines.append(
-                f'• <b>#{html_escape(o.id)}</b> — {o.total:,} so‘m\n'
-                f'  Holat: {st}\n'
-                f'  PVZ kodi: <code>{html_escape(o.pickup_code)}</code>'
-            )
-        send_telegram_message(chat_id, '\n'.join(lines), reply_markup=_main_keyboard())
-        return Response({'ok': True})
+    cmd = text.split(maxsplit=1)[0].split('@')[0].lower() if text.startswith('/') else ''
+    arg = text.split(maxsplit=1)[1].strip() if len(text.split(maxsplit=1)) > 1 else ''
 
-    send_telegram_message(
-        chat_id,
-        'ℹ️ Mavjud buyruqlar:\n/start — Boshlash\n/orders — Buyurtmalarim',
-        reply_markup=_main_keyboard(),
-    )
+    if cmd in ('/deals', '/sale', '/skidki'):
+        _send_deals(chat_id, idx=0)
+    elif cmd in ('/catalog', '/katalog'):
+        _send_catalog(chat_id)
+    elif cmd in ('/search', '/find'):
+        _send_search(chat_id, arg)
+    elif cmd in ('/promos', '/promo'):
+        _send_promos(chat_id)
+    elif cmd == '/orders':
+        _send_orders(chat_id, tg_id)
+    elif cmd == '/profile':
+        _send_profile(chat_id, tg_id)
+    elif cmd == '/help':
+        _send_help(chat_id)
+    elif text and not text.startswith('/'):
+        _send_search(chat_id, text)
+    else:
+        _send_help(chat_id)
+
     return Response({'ok': True})

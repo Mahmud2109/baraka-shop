@@ -340,3 +340,88 @@ class ZilqaAPITests(APITestCase):
                         os.environ.pop(k, None)
                     else:
                         os.environ[k] = v
+
+    def test_telegram_rich_commands_and_callbacks(self):
+        import os
+        from unittest.mock import patch
+
+        env = {
+            'TELEGRAM_BOT_TOKEN': '123456:TEST_TOKEN_XYZ',
+            'TELEGRAM_BOT_USERNAME': 'BirklikTestBot',
+            'TELEGRAM_WEBHOOK_SECRET': 'sec_rich_123',
+        }
+        old = {k: os.environ.get(k) for k in env}
+        os.environ.update(env)
+        try:
+            self.product.img = 'https://birklik.uz/images/test-phone.jpg'
+            self.product.desc = 'Great flagship smartphone'
+            self.product.save(update_fields=['img', 'desc'])
+
+            with patch('marketplace.views_telegram.send_telegram_photo') as mock_photo, \
+                 patch('marketplace.views_telegram.send_telegram_message') as mock_msg, \
+                 patch('marketplace.views_telegram.edit_telegram_media_or_replace') as mock_edit, \
+                 patch('marketplace.views_telegram.answer_callback_query') as mock_ack:
+
+                # /start sends welcome banner photo + inline menu
+                r = self.client.post('/api/telegram/webhook/sec_rich_123', {
+                    'message': {'chat': {'id': 9001}, 'from': {'id': 9001, 'first_name': 'Aziz'}, 'text': '/start'}
+                }, format='json')
+                self.assertEqual(r.status_code, 200)
+                self.assertTrue(mock_photo.called)
+                self.assertIn('birklik-bot-welcome.png', mock_photo.call_args[0][1])
+
+                # /deals sends product photo with discount %
+                mock_photo.reset_mock()
+                self.client.post('/api/telegram/webhook/sec_rich_123', {
+                    'message': {'chat': {'id': 9001}, 'from': {'id': 9001}, 'text': '/deals'}
+                }, format='json')
+                self.assertTrue(mock_photo.called)
+                self.assertIn('-20%', mock_photo.call_args[0][2])
+
+                # /search finds product by query
+                mock_photo.reset_mock()
+                self.client.post('/api/telegram/webhook/sec_rich_123', {
+                    'message': {'chat': {'id': 9001}, 'from': {'id': 9001}, 'text': '/search Phone'}
+                }, format='json')
+                self.assertTrue(mock_photo.called)
+                self.assertIn('Test Phone', mock_photo.call_args[0][2])
+
+                # Free text acts as search
+                mock_photo.reset_mock()
+                self.client.post('/api/telegram/webhook/sec_rich_123', {
+                    'message': {'chat': {'id': 9001}, 'from': {'id': 9001}, 'text': 'flagship'}
+                }, format='json')
+                self.assertTrue(mock_photo.called)
+
+                # /promos lists active promo code
+                mock_photo.reset_mock()
+                self.client.post('/api/telegram/webhook/sec_rich_123', {
+                    'message': {'chat': {'id': 9001}, 'from': {'id': 9001}, 'text': '/promos'}
+                }, format='json')
+                self.assertIn('TEST10', mock_photo.call_args[0][2])
+
+                # callback_query for catalog edits card in place
+                self.client.post('/api/telegram/webhook/sec_rich_123', {
+                    'callback_query': {
+                        'id': 'cb_1',
+                        'data': 'catalog',
+                        'from': {'id': 9001, 'first_name': 'Aziz'},
+                        'message': {'message_id': 42, 'chat': {'id': 9001}},
+                    }
+                }, format='json')
+                self.assertTrue(mock_ack.called)
+                self.assertTrue(mock_edit.called)
+                self.assertIn('Birklik katalogi', mock_edit.call_args[0][3])
+
+                # /help sends help text
+                self.client.post('/api/telegram/webhook/sec_rich_123', {
+                    'message': {'chat': {'id': 9001}, 'from': {'id': 9001}, 'text': '/help'}
+                }, format='json')
+                self.assertTrue(mock_msg.called)
+                self.assertIn('/deals', mock_msg.call_args[0][1])
+        finally:
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v

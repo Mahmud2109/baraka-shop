@@ -26,7 +26,14 @@ from rest_framework.response import Response
 
 from .models import Order, OrderItem, Product, PromoCode, Question, Review, Seller, UserProfile
 from .permissions import IsAdminRole
-from .services.telegram import notify_admin, notify_user
+from .services.telegram import (
+    STATUS_LABELS,
+    STATUS_PROGRESS,
+    format_sum,
+    notify_admin,
+    notify_user,
+    resolve_public_image_url,
+)
 from .serializers import (
     OrderSerializer,
     ProductSerializer,
@@ -712,22 +719,40 @@ def orders_view(request):
             for p, qty, var, unit_price in resolved
         ])
 
-    order_btn = {'inline_keyboard': [[{'text': '📦 Buyurtmalarim', 'url': 'https://birklik.uz/profile?tab=orders'}]]}
-    _notify_telegram(
+    order_btn = {'inline_keyboard': [[
+        {'text': '📦 Buyurtmalarim', 'url': 'https://birklik.uz/profile?tab=orders'},
+        {'text': '🛍 Birklik.uz', 'url': 'https://birklik.uz/'},
+    ]]}
+    first_photo = resolve_public_image_url(resolved[0][0].img) if resolved else ''
+    items_summary = '\n'.join(
+        f'  • {p.name[:34]} × {qty}' + (f' ({var})' if var else '')
+        for p, qty, var, _ in resolved[:4]
+    )
+    if len(resolved) > 4:
+        items_summary += f'\n  … +{len(resolved) - 4} ta mahsulot'
+    notify_admin(
         f'🛍 <b>Yangi buyurtma #{order.id}</b>\n'
-        f'Xaridor: {request.user.first_name or request.user.username}\n'
-        f'Summa: <b>{order.total:,} so‘m</b>\n'
-        f'Yetkazish: {order.city} — {order.pickup_point}\n'
-        f'PVZ kodi: <code>{order.pickup_code}</code>'
+        f'━━━━━━━━━━━━━━━━\n'
+        f'👤 Xaridor: {request.user.first_name or request.user.username}\n'
+        f'{items_summary}\n\n'
+        f'💰 Summa: <b>{format_sum(order.total)}</b>\n'
+        f'📍 {order.city} — {order.pickup_point}\n'
+        f'🔑 PVZ kodi: <code>{order.pickup_code}</code>',
+        reply_markup=order_btn,
+        photo_url=first_photo or None,
     )
     notify_user(
         request.user,
         f'🛍 <b>Buyurtmangiz qabul qilindi!</b>\n'
-        f'Raqam: <b>#{order.id}</b>\n'
-        f'Summa: <b>{order.total:,} so‘m</b>\n'
-        f'Yetkazish: {order.city} — {order.pickup_point}\n'
-        f'Olish kodi: <code>{order.pickup_code}</code>',
+        f'━━━━━━━━━━━━━━━━\n'
+        f'🧾 Raqam: <b>#{order.id}</b>\n'
+        f'{items_summary}\n\n'
+        f'{STATUS_PROGRESS["processing"]}\n'
+        f'💰 Summa: <b>{format_sum(order.total)}</b>\n'
+        f'📍 {order.city} — {order.pickup_point}\n'
+        f'🔑 Olish kodi: <code>{order.pickup_code}</code>',
         reply_markup=order_btn,
+        photo_url=first_photo or None,
     )
     return Response({'ok': True, 'order': OrderSerializer(order).data, 'bonus': profile.bonus}, status=201)
 
@@ -745,10 +770,21 @@ def order_pay_view(request, order_id):
         provider = 'payme'
     order.payment_status = 'paid'
     order.save(update_fields=['payment_status'])
-    _notify_telegram(f'✅ Buyurtma <b>#{order.id}</b> {provider.upper()} orqali to‘landi — {order.total:,} so‘m')
+    order_btn = {'inline_keyboard': [[{'text': '📦 Buyurtmalarim', 'url': 'https://birklik.uz/profile?tab=orders'}]]}
+    notify_admin(
+        f'✅ <b>To‘lov tasdiqlandi!</b>\n'
+        f'Buyurtma: <b>#{order.id}</b>\n'
+        f'Usul: <b>{provider.upper()}</b>\n'
+        f'Summa: <b>{format_sum(order.total)}</b>',
+        reply_markup=order_btn,
+    )
     notify_user(
         request.user,
-        f'✅ <b>To‘lov qabul qilindi!</b>\nBuyurtma <b>#{order.id}</b> ({provider.upper()}) — {order.total:,} so‘m',
+        f'✅ <b>To‘lov qabul qilindi!</b>\n'
+        f'Buyurtma: <b>#{order.id}</b> ({provider.upper()})\n'
+        f'Summa: <b>{format_sum(order.total)}</b>\n'
+        f'🔑 Olish kodi: <code>{order.pickup_code}</code>',
+        reply_markup=order_btn,
     )
     return Response({'ok': True, 'order': OrderSerializer(order).data, 'provider': provider})
 
@@ -800,8 +836,18 @@ def seller_order_status_view(request, order_id):
         return Response({'ok': False, 'error': 'Некорректный статус'}, status=400)
     order.status = st
     order.save(update_fields=['status'])
-    _notify_telegram(f'📦 Buyurtma <b>#{order.id}</b>: holat → <b>{st}</b>')
-    notify_user(order.user, f'📦 Buyurtmangiz <b>#{order.id}</b> holati yangilandi: <b>{st}</b>\nPVZ kodi: <code>{order.pickup_code}</code>')
+    order_btn = {'inline_keyboard': [[{'text': '📦 Buyurtmalarim', 'url': 'https://birklik.uz/profile?tab=orders'}]]}
+    st_label = STATUS_LABELS.get(st, st)
+    st_prog = STATUS_PROGRESS.get(st, '')
+    notify_admin(f'📦 Buyurtma <b>#{order.id}</b>\nHolat: {st_label}\n{st_prog}', reply_markup=order_btn)
+    notify_user(
+        order.user,
+        f'📦 <b>Buyurtma #{order.id} yangilandi!</b>\n'
+        f'Holat: {st_label}\n'
+        f'{st_prog}\n'
+        f'🔑 PVZ kodi: <code>{order.pickup_code}</code>',
+        reply_markup=order_btn,
+    )
     return Response({'ok': True, 'order': OrderSerializer(order).data})
 
 
@@ -1029,8 +1075,18 @@ def admin_order_status_view(request, order_id):
                 _restore_cancelled_order(order)
             elif prev_status == 'cancelled' and st != 'cancelled':
                 _reapply_uncancelled_order(order)
-            _notify_telegram(f'📦 Buyurtma <b>#{order.id}</b>: holat → <b>{st}</b> (admin)')
-            notify_user(order.user, f'📦 Buyurtmangiz <b>#{order.id}</b> holati yangilandi: <b>{st}</b>\nPVZ kodi: <code>{order.pickup_code}</code>')
+            order_btn = {'inline_keyboard': [[{'text': '📦 Buyurtmalarim', 'url': 'https://birklik.uz/profile?tab=orders'}]]}
+            st_label = STATUS_LABELS.get(st, st)
+            st_prog = STATUS_PROGRESS.get(st, '')
+            notify_admin(f'📦 Buyurtma <b>#{order.id}</b> (admin)\nHolat: {st_label}\n{st_prog}', reply_markup=order_btn)
+            notify_user(
+                order.user,
+                f'📦 <b>Buyurtma #{order.id} yangilandi!</b>\n'
+                f'Holat: {st_label}\n'
+                f'{st_prog}\n'
+                f'🔑 PVZ kodi: <code>{order.pickup_code}</code>',
+                reply_markup=order_btn,
+            )
     return Response({'ok': True, 'order': OrderSerializer(order).data})
 
 
