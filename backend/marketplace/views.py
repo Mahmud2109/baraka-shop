@@ -9,6 +9,7 @@ import threading
 import time
 import urllib.request
 import uuid
+from html import escape as html_escape
 from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 
@@ -20,12 +21,13 @@ from django.http import HttpResponse
 from django.utils import timezone
 from PIL import Image, UnidentifiedImageError
 from rest_framework.authtoken.models import Token
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from .models import Order, OrderItem, Product, PromoCode, Question, Review, Seller, UserProfile
 from .permissions import IsAdminRole
+from .throttles import AlertRateThrottle, AuthRateThrottle, RegisterRateThrottle, UgcRateThrottle, UploadRateThrottle
 from .services.telegram import (
     STATUS_LABELS,
     STATUS_PROGRESS,
@@ -155,6 +157,7 @@ def sitemap_xml_view(request):
 
 
 @api_view(['POST'])
+@throttle_classes([AlertRateThrottle])
 def product_alert_view(request, prod_id):
     product = Product.objects.filter(id=prod_id).first()
     if not product:
@@ -177,7 +180,9 @@ def product_alert_view(request, prod_id):
         })
         profile.notifications = notes[:30]
         profile.save(update_fields=['notifications'])
-    _notify_telegram(f'[Birklik Alert] {kind.upper()} for {product.name} ({product.id}) -> {contact}')
+    _notify_telegram(
+        f'[Birklik Alert] {kind.upper()} for {html_escape(product.name)} ({html_escape(product.id)}) → {html_escape(contact)}'
+    )
     return Response({'ok': True, 'message': 'Подписка на уведомление оформлена'})
 
 
@@ -185,10 +190,8 @@ def product_alert_view(request, prod_id):
 def health_view(request):
     return Response({
         'ok': True,
+        'status': 'healthy',
         'backend': 'django',
-        'users': User.objects.count(),
-        'products': Product.objects.count(),
-        'orders': Order.objects.count(),
     })
 
 
@@ -419,6 +422,7 @@ def promos_view(request):
 
 
 @api_view(['POST'])
+@throttle_classes([RegisterRateThrottle])
 def register_view(request):
     data = request.data
     name = str(data.get('name', '')).strip()[:80]
@@ -448,6 +452,7 @@ def register_view(request):
 
 
 @api_view(['POST'])
+@throttle_classes([AuthRateThrottle])
 def login_view(request):
     login_val = str(request.data.get('login', '')).strip()
     password = str(request.data.get('password', ''))
@@ -536,6 +541,7 @@ def profile_update_view(request):
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
+@throttle_classes([AuthRateThrottle])
 def password_change_view(request):
     cur = str(request.data.get('currentPassword', ''))
     nw = str(request.data.get('newPassword', ''))
@@ -622,6 +628,8 @@ def orders_view(request):
     req_items = request.data.get('items')
     if not isinstance(req_items, list) or not req_items:
         return Response({'ok': False, 'error': 'Корзина пуста'}, status=400)
+    if len(req_items) > 50:
+        return Response({'ok': False, 'error': 'Слишком много позиций в одном заказе (макс. 50)'}, status=400)
 
     promo_code = str(request.data.get('promoCode') or '').strip().upper() or None
     delivery_type = 'courier' if request.data.get('deliveryType') == 'courier' else 'pvz'
@@ -639,6 +647,7 @@ def orders_view(request):
         subtotal = 0
         resolved = []
         seller_ids = set()
+        pending_qty = {}
 
         for ri in req_items:
             if not isinstance(ri, dict):
@@ -652,12 +661,14 @@ def orders_view(request):
             if not p:
                 transaction.set_rollback(True)
                 return Response({'ok': False, 'error': 'Один из товаров не найден'}, status=400)
-            if p.stock < qty:
+            already_reserved = pending_qty.get(p.id, 0)
+            if p.stock < already_reserved + qty:
                 transaction.set_rollback(True)
                 return Response(
                     {'ok': False, 'error': f'Недостаточно на складе: {p.name} (доступно {p.stock} шт.)'},
                     status=400,
                 )
+            pending_qty[p.id] = already_reserved + qty
             variant_label = str(ri.get('variant') or '').strip()[:120]
             unit_price = _resolve_variant_price(p, variant_label)
             subtotal += unit_price * qty
@@ -735,19 +746,22 @@ def orders_view(request):
     ]]}
     first_photo = resolve_public_image_url(resolved[0][0].img) if resolved else ''
     items_summary = '\n'.join(
-        f'  • {p.name[:34]} × {qty}' + (f' ({var})' if var else '')
+        f'  • {html_escape(p.name[:34])} × {qty}' + (f' ({html_escape(var)})' if var else '')
         for p, qty, var, _ in resolved[:4]
     )
     if len(resolved) > 4:
         items_summary += f'\n  … +{len(resolved) - 4} ta mahsulot'
+    safe_buyer = html_escape(request.user.first_name or request.user.username)
+    safe_city = html_escape(order.city)
+    safe_pvz = html_escape(order.pickup_point)
     notify_admin(
-        f'🛍 <b>Yangi buyurtma #{order.id}</b>\n'
+        f'🛍 <b>Yangi buyurtma #{html_escape(order.id)}</b>\n'
         f'━━━━━━━━━━━━━━━━\n'
-        f'👤 Xaridor: {request.user.first_name or request.user.username}\n'
+        f'👤 Xaridor: {safe_buyer}\n'
         f'{items_summary}\n\n'
         f'💰 Summa: <b>{format_sum(order.total)}</b>\n'
-        f'📍 {order.city} — {order.pickup_point}\n'
-        f'🔑 PVZ kodi: <code>{order.pickup_code}</code>',
+        f'📍 {safe_city} — {safe_pvz}\n'
+        f'🔑 PVZ kodi: <code>{html_escape(order.pickup_code)}</code>',
         reply_markup=order_btn,
         photo_url=first_photo or None,
     )
@@ -755,12 +769,12 @@ def orders_view(request):
         request.user,
         f'🛍 <b>Buyurtmangiz qabul qilindi!</b>\n'
         f'━━━━━━━━━━━━━━━━\n'
-        f'🧾 Raqam: <b>#{order.id}</b>\n'
+        f'🧾 Raqam: <b>#{html_escape(order.id)}</b>\n'
         f'{items_summary}\n\n'
         f'{STATUS_PROGRESS["processing"]}\n'
         f'💰 Summa: <b>{format_sum(order.total)}</b>\n'
-        f'📍 {order.city} — {order.pickup_point}\n'
-        f'🔑 Olish kodi: <code>{order.pickup_code}</code>',
+        f'📍 {safe_city} — {safe_pvz}\n'
+        f'🔑 Olish kodi: <code>{html_escape(order.pickup_code)}</code>',
         reply_markup=order_btn,
         photo_url=first_photo or None,
     )
@@ -770,16 +784,19 @@ def orders_view(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def order_pay_view(request, order_id):
-    order = Order.objects.select_related('user').filter(id=order_id, user=request.user).first()
-    if not order:
-        return Response({'ok': False, 'error': 'Заказ не найден'}, status=404)
-    if order.status == 'cancelled':
-        return Response({'ok': False, 'error': 'Нельзя оплатить отменённый заказ'}, status=400)
-    provider = str(request.data.get('provider') or 'payme').lower()
-    if provider not in ('payme', 'click', 'uzum', 'card'):
-        provider = 'payme'
-    order.payment_status = 'paid'
-    order.save(update_fields=['payment_status'])
+    with transaction.atomic():
+        order = Order.objects.select_for_update().select_related('user').filter(id=order_id, user=request.user).first()
+        if not order:
+            return Response({'ok': False, 'error': 'Заказ не найден'}, status=404)
+        if order.status == 'cancelled':
+            return Response({'ok': False, 'error': 'Нельзя оплатить отменённый заказ'}, status=400)
+        if order.payment_status == 'paid':
+            return Response({'ok': False, 'error': 'Заказ уже оплачен'}, status=400)
+        provider = str(request.data.get('provider') or 'payme').lower()
+        if provider not in ('payme', 'click', 'uzum', 'card'):
+            provider = 'payme'
+        order.payment_status = 'paid'
+        order.save(update_fields=['payment_status'])
     order_btn = {'inline_keyboard': [[{'text': '📦 Buyurtmalarim', 'url': 'https://birklik.uz/profile?tab=orders'}]]}
     notify_admin(
         f'✅ <b>To‘lov tasdiqlandi!</b>\n'
@@ -836,16 +853,17 @@ def seller_order_status_view(request, order_id):
     seller = getattr(request.user, 'shop', None)
     if not seller:
         return Response({'ok': False, 'error': 'Требуется аккаунт продавца'}, status=403)
-    order = Order.objects.select_related('user').filter(id=order_id, items__seller=seller).distinct().first()
-    if not order:
-        return Response({'ok': False, 'error': 'Заказ не найден'}, status=404)
-    if order.status == 'cancelled':
-        return Response({'ok': False, 'error': 'Нельзя изменить статус отменённого заказа'}, status=400)
     st = str(request.data.get('status', ''))
     if st not in ('processing', 'shipping', 'delivered'):
         return Response({'ok': False, 'error': 'Некорректный статус'}, status=400)
-    order.status = st
-    order.save(update_fields=['status'])
+    with transaction.atomic():
+        order = Order.objects.select_for_update().select_related('user').filter(id=order_id, items__seller=seller).distinct().first()
+        if not order:
+            return Response({'ok': False, 'error': 'Заказ не найден'}, status=404)
+        if order.status == 'cancelled':
+            return Response({'ok': False, 'error': 'Нельзя изменить статус отменённого заказа'}, status=400)
+        order.status = st
+        order.save(update_fields=['status'])
     order_btn = {'inline_keyboard': [[{'text': '📦 Buyurtmalarim', 'url': 'https://birklik.uz/profile?tab=orders'}]]}
     st_label = STATUS_LABELS.get(st, st)
     st_prog = STATUS_PROGRESS.get(st, '')
@@ -862,6 +880,7 @@ def seller_order_status_view(request, order_id):
 
 
 @api_view(['GET', 'POST'])
+@throttle_classes([UgcRateThrottle])
 def reviews_view(request):
     if request.method == 'GET':
         pid = request.GET.get('productId', '').strip()
@@ -908,6 +927,7 @@ def reviews_view(request):
 
 
 @api_view(['GET', 'POST'])
+@throttle_classes([UgcRateThrottle])
 def questions_view(request):
     if request.method == 'GET':
         pid = request.GET.get('productId', '').strip()
@@ -953,28 +973,43 @@ def question_answer_view(request, q_id):
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
+@throttle_classes([UploadRateThrottle])
 def upload_view(request):
     data_url = str(request.data.get('dataUrl', ''))
     m = re.match(r'^data:image/(png|jpeg|jpg|webp);base64,(.+)$', data_url, re.DOTALL)
     if not m:
         return Response({'ok': False, 'error': 'Поддерживаются только PNG, JPG и WEBP'}, status=400)
     ext = 'jpg' if m.group(1) == 'jpeg' else m.group(1)
+    fmt = {'jpg': 'JPEG', 'png': 'PNG', 'webp': 'WEBP'}[ext]
     try:
         raw = base64.b64decode(m.group(2), validate=True)
     except (binascii.Error, ValueError):
         return Response({'ok': False, 'error': 'Некорректные данные изображения'}, status=400)
     if len(raw) > 1572864:
         return Response({'ok': False, 'error': 'Файл слишком большой (макс 1.5 МБ)'}, status=400)
+
+    Image.MAX_IMAGE_PIXELS = 16_000_000
     try:
         with Image.open(io.BytesIO(raw)) as img:
-            img.verify()
-    except (UnidentifiedImageError, OSError, SyntaxError):
+            w, h = img.size
+            if w <= 0 or h <= 0 or w > 4096 or h > 4096:
+                return Response({'ok': False, 'error': 'Недопустимые размеры изображения (макс 4096×4096)'}, status=400)
+            img.load()
+            clean_mode = 'RGB' if fmt == 'JPEG' else ('RGBA' if img.mode in ('RGBA', 'LA', 'P') else 'RGB')
+            clean_img = img.convert(clean_mode)
+            out_buf = io.BytesIO()
+            save_kwargs = {'optimize': True}
+            if fmt in ('JPEG', 'WEBP'):
+                save_kwargs['quality'] = 88
+            clean_img.save(out_buf, format=fmt, **save_kwargs)
+            clean_bytes = out_buf.getvalue()
+    except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError):
         return Response({'ok': False, 'error': 'Файл повреждён или не является изображением'}, status=400)
 
     media_dir = Path(settings.MEDIA_ROOT) / 'uploads'
     media_dir.mkdir(parents=True, exist_ok=True)
     fname = f"img-{uuid.uuid4().hex[:12]}.{ext}"
-    (media_dir / fname).write_bytes(raw)
+    (media_dir / fname).write_bytes(clean_bytes)
     return Response({'ok': True, 'url': f'/media/uploads/{fname}'}, status=201)
 
 

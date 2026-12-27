@@ -12,6 +12,8 @@ from .models import Order, Product, PromoCode, Seller, UserProfile
 
 class ZilqaAPITests(APITestCase):
     def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
         self.admin_user = User.objects.create_superuser('admin_test', 'admin@test.uz', 'Admin2026!')
         self.admin_user.first_name = 'Admin'
         self.admin_user.save()
@@ -485,3 +487,59 @@ class ZilqaAPITests(APITestCase):
                 os.environ.pop('GOOGLE_CLIENT_ID', None)
             else:
                 os.environ['GOOGLE_CLIENT_ID'] = old
+
+    def test_security_hardening_guards(self):
+        from unittest.mock import patch
+
+        # 1. Health endpoint does not leak user/order counts
+        h = self.client.get('/api/health')
+        self.assertEqual(h.status_code, 200)
+        self.assertNotIn('users', h.data)
+        self.assertNotIn('orders', h.data)
+
+        # 2. Protected endpoints reject anonymous & non-admin callers
+        self.assertEqual(self.client.get('/api/orders').status_code, 401)
+        self.assertEqual(self.client.get('/api/auth/me').status_code, 401)
+        self.assertEqual(self.client.post('/api/upload', {}, format='json').status_code, 401)
+        self._auth(self.buyer)
+        self.assertEqual(self.client.get('/api/admin/overview').status_code, 403)
+
+        # 3. Duplicate product IDs in one order cannot bypass stock limit
+        dup_ord = self.client.post('/api/orders', {
+            'items': [
+                {'id': self.product.id, 'qty': 3},
+                {'id': self.product.id, 'qty': 3},
+            ],
+        }, format='json')
+        self.assertEqual(dup_ord.status_code, 400)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 5)
+
+        # 4. Telegram HTML escaping prevents HTML injection via pickup point / buyer name
+        self.buyer.first_name = '<script>evil</script>'
+        self.buyer.save(update_fields=['first_name'])
+        with patch('marketplace.views.notify_admin') as m_adm, \
+             patch('marketplace.views.notify_user') as m_usr:
+            ok_ord = self.client.post('/api/orders', {
+                'items': [{'id': self.product.id, 'qty': 1}],
+                'pickupPoint': '<a href="https://evil.example">Click</a>',
+                'paymentMethod': 'card',
+            }, format='json')
+            self.assertEqual(ok_ord.status_code, 201)
+            adm_text = m_adm.call_args[0][0]
+            self.assertNotIn('<script>', adm_text)
+            self.assertNotIn('<a href=', adm_text)
+            self.assertIn('&lt;script&gt;', adm_text)
+
+            # 5. Double payment rejected
+            oid = ok_ord.data['order']['id']
+            self.assertEqual(self.client.post(f'/api/orders/{oid}/pay', {'provider': 'payme'}, format='json').status_code, 200)
+            self.assertEqual(self.client.post(f'/api/orders/{oid}/pay', {'provider': 'payme'}, format='json').status_code, 400)
+
+        # 6. Auth brute-force throttling triggers 429
+        self.client.force_authenticate(user=None)
+        statuses = [
+            self.client.post('/api/auth/login', {'login': 'no@user.uz', 'password': 'wrong'}, format='json').status_code
+            for _ in range(17)
+        ]
+        self.assertIn(429, statuses)

@@ -7,11 +7,12 @@ import urllib.request
 from django.contrib.auth.models import User
 from django.db import transaction
 from rest_framework.authtoken.models import Token
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, throttle_classes
 from rest_framework.response import Response
 
 from marketplace.models import UserProfile
 from marketplace.serializers import serialize_user
+from marketplace.throttles import AuthRateThrottle
 
 
 def get_google_client_id():
@@ -72,6 +73,7 @@ def google_config_view(request):
 
 
 @api_view(['POST'])
+@throttle_classes([AuthRateThrottle])
 def google_auth_view(request):
     client_id = get_google_client_id()
     if not client_id:

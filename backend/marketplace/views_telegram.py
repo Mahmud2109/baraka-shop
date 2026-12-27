@@ -6,12 +6,13 @@ from html import escape as html_escape
 from django.db.models import Count, F, Q
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from marketplace.models import Order, Product, PromoCode, TelegramAuthSession, UserProfile
 from marketplace.serializers import serialize_user
+from marketplace.throttles import AuthRateThrottle
 from marketplace.services.telegram import (
     PAYMENT_LABELS,
     STATUS_LABELS,
@@ -477,6 +478,7 @@ def telegram_config_view(request):
 
 
 @api_view(['POST'])
+@throttle_classes([AuthRateThrottle])
 def telegram_auth_start_view(request):
     cfg = get_bot_config()
     if not cfg['enabled']:
@@ -530,6 +532,7 @@ def telegram_auth_status_view(request, code):
 
 
 @api_view(['POST'])
+@throttle_classes([AuthRateThrottle])
 def telegram_widget_auth_view(request):
     cfg = get_bot_config()
     if not cfg['token']:
