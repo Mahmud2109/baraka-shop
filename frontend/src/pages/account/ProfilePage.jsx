@@ -9,12 +9,14 @@ import {
   Container,
   Divider,
   Grid,
+  IconButton,
   MenuItem,
   Paper,
   Stack,
   Tab,
   Tabs,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import QrCode2Icon from '@mui/icons-material/QrCode2';
@@ -25,6 +27,16 @@ import { useStore } from '../../context/StoreContext';
 import { apiRequest } from '../../api/client';
 import { ORDER_STATUS_META, PAYMENT_METHOD_LABELS, fmtDate, fmtPrice } from '../../i18n/translations';
 import ProductCard from '../../components/catalog/ProductCard';
+
+const isSyntheticEmail = (val) => {
+  const s = String(val || '').trim().toLowerCase();
+  return !s || s.endsWith('@telegram.birklik.uz') || s.startsWith('tg_');
+};
+
+const isSyntheticPhone = (val) => {
+  const s = String(val || '').trim().toLowerCase();
+  return !s || s.startsWith('tg_');
+};
 
 export function ProfilePage() {
   const {
@@ -47,8 +59,8 @@ export function ProfilePage() {
   const [form, setForm] = useState({
     name: user?.name || '',
     surname: user?.surname || '',
-    phone: user?.phone || '',
-    email: user?.email || '',
+    phone: isSyntheticPhone(user?.phone) ? '' : user.phone,
+    email: isSyntheticEmail(user?.email) ? '' : user.email,
     gender: user?.gender || '',
     birthdate: user?.birthdate || '',
   });
@@ -112,8 +124,8 @@ export function ProfilePage() {
       setForm({
         name: user.name || '',
         surname: user.surname || '',
-        phone: user.phone || '',
-        email: user.email || '',
+        phone: isSyntheticPhone(user.phone) ? '' : user.phone,
+        email: isSyntheticEmail(user.email) ? '' : user.email,
         gender: user.gender || '',
         birthdate: user.birthdate || '',
       });
@@ -134,16 +146,36 @@ export function ProfilePage() {
   }
 
   const wishProducts = products.filter((p) => wishlist.includes(p.id));
+  const cleanEmail = isSyntheticEmail(user.email) ? '' : user.email;
+  const cleanPhone = isSyntheticPhone(user.phone) ? '' : user.phone;
+  const contactLine = [cleanEmail, cleanPhone].filter(Boolean).join(' · ')
+    || (user.telegramUsername ? `@${user.telegramUsername}` : '');
+  const hasRealContacts = Boolean(cleanEmail && cleanPhone);
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
+    const cleanedPhone = form.phone.replace(/[\s\-()]+/g, '').trim();
+    const cleanedEmail = form.email.trim();
+    if (cleanedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanedEmail)) {
+      showToast('Введите корректный Email', 'error');
+      return;
+    }
+    if (cleanedPhone && !/^\+998\d{9}$/.test(cleanedPhone)) {
+      showToast('Телефон должен быть в формате +998901234567', 'error');
+      return;
+    }
     try {
+      const payload = {
+        name: form.name,
+        surname: form.surname,
+        gender: form.gender,
+        birthdate: form.birthdate,
+      };
+      if (cleanedEmail || !isSyntheticEmail(user.email)) payload.email = cleanedEmail;
+      if (cleanedPhone || !isSyntheticPhone(user.phone)) payload.phone = cleanedPhone;
       const res = await apiRequest('/api/auth/profile', {
         method: 'PUT',
-        body: JSON.stringify({
-          ...form,
-          phone: form.phone.replace(/[\s\-()]+/g, ''),
-        }),
+        body: JSON.stringify(payload),
       });
       setUser(res.user);
       showToast('Профиль сохранён');
@@ -188,56 +220,102 @@ export function ProfilePage() {
       <Paper
         elevation={0}
         sx={{
-          p: { xs: 2.5, sm: 3.25 },
-          mb: 3,
+          position: 'relative',
+          p: { xs: 2, sm: 3 },
+          mb: 2.5,
           borderRadius: '18px',
           bgcolor: 'background.paper',
         }}
       >
-        <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={2}>
-          <Stack direction="row" spacing={2} alignItems="center">
-            <Avatar
-              sx={{
-                width: 60,
-                height: 60,
-                borderRadius: '16px',
-                fontSize: 22,
-                fontWeight: 800,
-                background: (theme) => `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.primary.dark})`,
-                color: 'primary.contrastText',
-              }}
+        <Tooltip title={t('logout')}>
+          <IconButton
+            color="error"
+            onClick={logout}
+            aria-label={t('logout')}
+            sx={{
+              display: { xs: 'inline-flex', sm: 'none' },
+              position: 'absolute',
+              top: 12,
+              right: 12,
+              width: 36,
+              height: 36,
+              borderRadius: '10px',
+              border: '1px solid',
+              borderColor: 'error.main',
+              bgcolor: 'rgba(239, 68, 68, 0.08)',
+            }}
+          >
+            <LogoutIcon sx={{ fontSize: 18 }} />
+          </IconButton>
+        </Tooltip>
+
+        <Button
+          variant="outlined"
+          color="error"
+          size="small"
+          startIcon={<LogoutIcon sx={{ fontSize: 17 }} />}
+          onClick={logout}
+          sx={{
+            display: { xs: 'none', sm: 'inline-flex' },
+            position: 'absolute',
+            top: 22,
+            right: 24,
+            borderRadius: '10px',
+            px: 1.75,
+          }}
+        >
+          {t('logout')}
+        </Button>
+
+        <Stack direction="row" spacing={{ xs: 1.5, sm: 2 }} alignItems="center" sx={{ pr: { xs: 5.5, sm: 14 } }}>
+          <Avatar
+            sx={{
+              width: { xs: 52, sm: 60 },
+              height: { xs: 52, sm: 60 },
+              borderRadius: '15px',
+              fontSize: { xs: 20, sm: 22 },
+              fontWeight: 800,
+              flexShrink: 0,
+              background: (theme) => `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.primary.dark})`,
+              color: 'primary.contrastText',
+            }}
+          >
+            {(user.name || cleanEmail || user.telegramUsername || 'U')[0].toUpperCase()}
+          </Avatar>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography
+              variant="h5"
+              component="h1"
+              fontWeight={800}
+              sx={{ fontSize: { xs: '1.15rem', sm: '1.45rem' }, lineHeight: 1.2, wordBreak: 'break-word' }}
             >
-              {(user.name || user.email || 'U')[0].toUpperCase()}
-            </Avatar>
-            <Box>
-              <Typography variant="h5" component="h1" fontWeight={800} lineHeight={1.2}>
-                {user.name} {user.surname}
+              {user.name} {user.surname}
+            </Typography>
+            {contactLine && (
+              <Typography variant="body2" color="text.secondary" noWrap sx={{ mt: 0.25, fontSize: { xs: 12.5, sm: 13.5 } }}>
+                {contactLine}
               </Typography>
-              <Typography variant="body2" color="text.secondary" mt={0.3}>
-                {user.email} · {user.phone}
-              </Typography>
-              <Chip
-                size="small"
-                icon={<CardGiftcardOutlinedIcon sx={{ fontSize: 15 }} />}
-                label={`Бонусы Birklik: ${fmtPrice(user.bonus || 0)}`}
-                sx={{
-                  mt: 0.9,
-                  borderRadius: '8px',
-                  bgcolor: 'primary.light',
-                  color: 'primary.main',
-                  fontWeight: 700,
-                  '& .MuiChip-icon': { color: 'primary.main' },
-                }}
-              />
-            </Box>
-          </Stack>
-          <Button variant="outlined" color="error" startIcon={<LogoutIcon />} onClick={logout} sx={{ borderRadius: '10px', alignSelf: { xs: 'flex-start', sm: 'center' } }}>
-            {t('logout')}
-          </Button>
+            )}
+            <Chip
+              size="small"
+              icon={<CardGiftcardOutlinedIcon sx={{ fontSize: 14 }} />}
+              label={`Бонусы Birklik: ${fmtPrice(user.bonus || 0)}`}
+              sx={{
+                mt: 0.75,
+                height: 26,
+                borderRadius: '8px',
+                bgcolor: 'primary.light',
+                color: 'primary.main',
+                fontWeight: 700,
+                fontSize: { xs: 11.5, sm: 12 },
+                '& .MuiChip-icon': { color: 'primary.main' },
+              }}
+            />
+          </Box>
         </Stack>
       </Paper>
 
-      <Paper elevation={0} sx={{ p: { xs: 2.25, sm: 3.25 }, borderRadius: '18px', bgcolor: 'background.paper' }}>
+      <Paper elevation={0} sx={{ p: { xs: 2, sm: 3.25 }, borderRadius: '18px', bgcolor: 'background.paper' }}>
         <Tabs
           value={tab}
           onChange={(_, v) => {
@@ -245,8 +323,30 @@ export function ProfilePage() {
             const names = ['profile', 'orders', 'wishlist', 'security'];
             setSearchParams(v === 0 ? {} : { tab: names[v] });
           }}
-          sx={{ mb: 3 }}
           variant="scrollable"
+          scrollButtons={false}
+          allowScrollButtonsMobile
+          sx={{
+            mb: 2.5,
+            minHeight: 40,
+            borderBottom: 1,
+            borderColor: 'divider',
+            '& .MuiTabs-scroller': {
+              overflowX: 'auto !important',
+              scrollbarWidth: 'none',
+              '&::-webkit-scrollbar': { display: 'none' },
+            },
+            '& .MuiTab-root': {
+              minWidth: 'auto',
+              minHeight: 40,
+              px: { xs: 1.25, sm: 2 },
+              py: 0.75,
+              fontSize: { xs: 12.5, sm: 14 },
+              fontWeight: 700,
+              textTransform: 'none',
+              whiteSpace: 'nowrap',
+            },
+          }}
         >
           <Tab label="Мои данные" />
           <Tab label={`Мои заказы (${orders.length})`} />
@@ -259,8 +359,21 @@ export function ProfilePage() {
             <Stack spacing={2}>
               <TextField label="Имя" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
               <TextField label="Фамилия" value={form.surname} onChange={(e) => setForm({ ...form, surname: e.target.value })} />
-              <TextField label="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
-              <TextField label="Телефон (+998901234567)" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required />
+              <TextField
+                label="Email"
+                type="email"
+                placeholder="example@mail.com"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                required={hasRealContacts}
+              />
+              <TextField
+                label="Телефон"
+                placeholder="+998 90 123 45 67"
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                required={hasRealContacts}
+              />
               <TextField select label="Пол" value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })}>
                 <MenuItem value="">Не указан</MenuItem>
                 <MenuItem value="male">Мужской</MenuItem>

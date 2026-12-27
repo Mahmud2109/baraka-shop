@@ -488,19 +488,28 @@ def profile_update_view(request):
 
     if 'email' in data:
         new_email = str(data.get('email', '')).strip().lower()
-        if not EMAIL_RE.match(new_email):
-            return Response({'ok': False, 'error': 'Некорректный формат Email'}, status=400)
-        if User.objects.filter(email=new_email).exclude(id=user.id).exists():
-            return Response({'ok': False, 'error': 'Email уже используется'}, status=409)
-        user.email = new_email
+        is_current_synthetic = str(user.email or '').lower().endswith('@telegram.birklik.uz') or str(user.email or '').lower().startswith('tg_')
+        if new_email == '' and is_current_synthetic:
+            pass
+        else:
+            if not EMAIL_RE.match(new_email):
+                return Response({'ok': False, 'error': 'Некорректный формат Email'}, status=400)
+            if User.objects.filter(email=new_email).exclude(id=user.id).exists():
+                return Response({'ok': False, 'error': 'Email уже используется'}, status=409)
+            user.email = new_email
 
     if 'phone' in data:
-        new_phone = _normalize_phone(data.get('phone', ''))
-        if not PHONE_RE.match(new_phone):
-            return Response({'ok': False, 'error': 'Телефон должен быть в формате +998901234567'}, status=400)
-        if UserProfile.objects.filter(phone=new_phone).exclude(user=user).exists():
-            return Response({'ok': False, 'error': 'Телефон уже используется'}, status=409)
-        profile.phone = new_phone
+        raw_phone = str(data.get('phone', '')).strip()
+        is_current_tg_phone = str(profile.phone or '').lower().startswith('tg_')
+        if raw_phone == '' and is_current_tg_phone:
+            pass
+        else:
+            new_phone = _normalize_phone(raw_phone)
+            if not PHONE_RE.match(new_phone):
+                return Response({'ok': False, 'error': 'Телефон должен быть в формате +998901234567'}, status=400)
+            if UserProfile.objects.filter(phone=new_phone).exclude(user=user).exists():
+                return Response({'ok': False, 'error': 'Телефон уже используется'}, status=409)
+            profile.phone = new_phone
 
     if 'surname' in data:
         profile.surname = str(data.get('surname', '')).strip()[:80]
