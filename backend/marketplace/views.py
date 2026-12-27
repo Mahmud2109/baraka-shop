@@ -500,8 +500,9 @@ def profile_update_view(request):
 
     if 'phone' in data:
         raw_phone = str(data.get('phone', '')).strip()
-        is_current_tg_phone = str(profile.phone or '').lower().startswith('tg_')
-        if raw_phone == '' and is_current_tg_phone:
+        cur_p = str(profile.phone or '').lower()
+        is_current_synthetic_phone = cur_p.startswith('tg_') or cur_p.startswith('g_')
+        if raw_phone == '' and is_current_synthetic_phone:
             pass
         else:
             new_phone = _normalize_phone(raw_phone)

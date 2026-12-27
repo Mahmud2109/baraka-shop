@@ -35,7 +35,7 @@ const isSyntheticEmail = (val) => {
 
 const isSyntheticPhone = (val) => {
   const s = String(val || '').trim().toLowerCase();
-  return !s || s.startsWith('tg_');
+  return !s || s.startsWith('tg_') || s.startsWith('g_');
 };
 
 export function ProfilePage() {

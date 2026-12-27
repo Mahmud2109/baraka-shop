@@ -425,3 +425,63 @@ class ZilqaAPITests(APITestCase):
                     os.environ.pop(k, None)
                 else:
                     os.environ[k] = v
+
+    def test_google_oauth_verification_and_account_creation(self):
+        import os, time
+        from unittest.mock import patch
+
+        old = os.environ.get('GOOGLE_CLIENT_ID')
+        try:
+            # Disabled when env var is missing
+            os.environ.pop('GOOGLE_CLIENT_ID', None)
+            cfg_off = self.client.get('/api/auth/google/config')
+            self.assertEqual(cfg_off.status_code, 200)
+            self.assertFalse(cfg_off.data['enabled'])
+            off_res = self.client.post('/api/auth/google', {'credential': 'abc'}, format='json')
+            self.assertEqual(off_res.status_code, 503)
+
+            os.environ['GOOGLE_CLIENT_ID'] = 'test-client.apps.googleusercontent.com'
+            cfg_on = self.client.get('/api/auth/google/config')
+            self.assertTrue(cfg_on.data['enabled'])
+
+            # Valid Google token creates new account
+            good_info = {
+                'sub': '1029384756',
+                'email': 'jasur.google@gmail.com',
+                'first_name': 'Jasur',
+                'last_name': 'Alimov',
+            }
+            with patch('marketplace.views_google.verify_google_id_token', return_value=(good_info, None)):
+                res = self.client.post('/api/auth/google', {'credential': 'valid.jwt'}, format='json')
+            self.assertEqual(res.status_code, 200)
+            self.assertTrue(res.data['token'])
+            self.assertEqual(res.data['user']['email'], 'jasur.google@gmail.com')
+            self.assertEqual(res.data['user']['name'], 'Jasur')
+
+            # Existing email logs in cleanly without duplicating user
+            with patch('marketplace.views_google.verify_google_id_token', return_value=(good_info, None)):
+                res2 = self.client.post('/api/auth/google', {'credential': 'valid.jwt'}, format='json')
+            self.assertEqual(res2.status_code, 200)
+            self.assertEqual(res2.data['user']['id'], res.data['user']['id'])
+
+            # Wrong audience rejected via real verifier logic
+            import io, json
+            bad_token_body = json.dumps({
+                'aud': 'other-app.apps.googleusercontent.com',
+                'iss': 'https://accounts.google.com',
+                'email_verified': 'true',
+                'exp': str(int(time.time()) + 3600),
+                'email': 'x@gmail.com',
+                'sub': '999',
+            }).encode('utf-8')
+            class _FakeResp(io.BytesIO):
+                def __enter__(self): return self
+                def __exit__(self, *a): return False
+            with patch('urllib.request.urlopen', return_value=_FakeResp(bad_token_body)):
+                bad_res = self.client.post('/api/auth/google', {'credential': 'wrong.aud'}, format='json')
+            self.assertEqual(bad_res.status_code, 401)
+        finally:
+            if old is None:
+                os.environ.pop('GOOGLE_CLIENT_ID', None)
+            else:
+                os.environ['GOOGLE_CLIENT_ID'] = old
