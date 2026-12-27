@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -7,14 +7,18 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
+  Divider,
   IconButton,
   InputAdornment,
+  Stack,
   Tab,
   Tabs,
   TextField,
+  Typography,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import CloseIcon from '@mui/icons-material/Close';
+import TelegramIcon from '@mui/icons-material/Telegram';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
 import { apiRequest } from '../../api/client';
@@ -22,7 +26,7 @@ import { useStore } from '../../context/StoreContext';
 import ZilqaLogo from '../layout/Logo';
 
 export default function AuthModal() {
-  const { authOpen, setAuthOpen, setUser, loadBootstrap, showToast } = useStore();
+  const { authOpen, setAuthOpen, setUser, loadBootstrap, showToast, lang } = useStore();
   const [tab, setTab] = useState(0);
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
@@ -33,11 +37,75 @@ export default function AuthModal() {
   const [showPass, setShowPass] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [tgPending, setTgPending] = useState(null); // { code, deepLink }
+  const [tgLoading, setTgLoading] = useState(false);
+  const pollRef = useRef(null);
+
+  const stopTgPoll = () => {
+    if (pollRef.current) {
+      clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+    setTgPending(null);
+    setTgLoading(false);
+  };
+
+  useEffect(() => () => stopTgPoll(), []);
+
+  useEffect(() => {
+    if (!authOpen) stopTgPoll();
+  }, [authOpen]);
 
   const handleClose = () => {
+    stopTgPoll();
     setError('');
     setSubmitting(false);
     setAuthOpen(false);
+  };
+
+  const handleTelegramStart = async () => {
+    setError('');
+    setTgLoading(true);
+    try {
+      const res = await apiRequest('/api/auth/telegram/start', {
+        method: 'POST',
+        body: JSON.stringify({ mode: 'login' }),
+      });
+      setTgPending({ code: res.code, deepLink: res.deepLink });
+      window.open(res.deepLink, '_blank', 'noopener,noreferrer');
+
+      pollRef.current = setInterval(async () => {
+        try {
+          const st = await apiRequest(`/api/auth/telegram/status/${encodeURIComponent(res.code)}`);
+          if (st.status === 'verified' && st.token) {
+            stopTgPoll();
+            localStorage.setItem('zilqa_token', st.token);
+            setUser(st.user);
+            setAuthOpen(false);
+            await loadBootstrap();
+            showToast(
+              lang === 'UZ'
+                ? `Xush kelibsiz, ${st.user.name}!`
+                : lang === 'EN'
+                  ? `Welcome, ${st.user.name}!`
+                  : `Добро пожаловать, ${st.user.name}!`
+            );
+          } else if (st.status === 'expired' || st.status === 'not_found') {
+            stopTgPoll();
+            setError(
+              lang === 'UZ'
+                ? 'Telegram havolasi muddati tugadi. Qayta urinib ko‘ring.'
+                : 'Срок действия ссылки Telegram истёк. Попробуйте снова.'
+            );
+          }
+        } catch {
+          // keep polling briefly
+        }
+      }, 2000);
+    } catch (err) {
+      setTgLoading(false);
+      setError(err.message);
+    }
   };
 
   const submitSignIn = async (e) => {
@@ -182,6 +250,61 @@ export default function AuthModal() {
               {submitting ? <CircularProgress size={22} color="inherit" /> : 'Создать аккаунт'}
             </Button>
           </Box>
+        )}
+
+        <Divider sx={{ my: 2.25 }}>
+          <Typography variant="caption" color="text.secondary">
+            {lang === 'UZ' ? 'yoki' : lang === 'EN' ? 'or' : 'или'}
+          </Typography>
+        </Divider>
+
+        {tgPending ? (
+          <Stack spacing={1.25} alignItems="center" sx={{ p: 1.75, borderRadius: '12px', bgcolor: 'action.hover', textAlign: 'center' }}>
+            <CircularProgress size={24} sx={{ color: '#229ED9' }} />
+            <Typography variant="body2" fontWeight={600}>
+              {lang === 'UZ'
+                ? 'Telegram’da «Start» tugmasini bosing'
+                : lang === 'EN'
+                  ? 'Tap “Start” inside Telegram'
+                  : 'Нажмите «Start» в открывшемся Telegram'}
+            </Typography>
+            <Stack direction="row" spacing={1}>
+              <Button
+                size="small"
+                variant="contained"
+                href={tgPending.deepLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                sx={{ bgcolor: '#229ED9', '&:hover': { bgcolor: '#1B8AC0' }, borderRadius: '8px' }}
+              >
+                {lang === 'UZ' ? 'Botni ochish' : lang === 'EN' ? 'Open bot' : 'Открыть бот'}
+              </Button>
+              <Button size="small" color="inherit" onClick={stopTgPoll}>
+                {lang === 'UZ' ? 'Bekor qilish' : lang === 'EN' ? 'Cancel' : 'Отмена'}
+              </Button>
+            </Stack>
+          </Stack>
+        ) : (
+          <Button
+            fullWidth
+            size="large"
+            variant="contained"
+            disabled={tgLoading}
+            startIcon={tgLoading ? <CircularProgress size={18} color="inherit" /> : <TelegramIcon />}
+            onClick={handleTelegramStart}
+            sx={{
+              borderRadius: '10px',
+              bgcolor: '#229ED9',
+              color: '#FFFFFF',
+              '&:hover': { bgcolor: '#1B8AC0' },
+            }}
+          >
+            {lang === 'UZ'
+              ? 'Telegram orqali kirish'
+              : lang === 'EN'
+                ? 'Continue with Telegram'
+                : 'Войти через Telegram'}
+          </Button>
         )}
       </DialogContent>
     </Dialog>

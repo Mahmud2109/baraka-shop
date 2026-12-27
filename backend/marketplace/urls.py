@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import views, views_telegram
 
 urlpatterns = [
     path('health', views.health_view),
@@ -17,6 +17,12 @@ urlpatterns = [
     path('auth/profile', views.profile_update_view),
     path('auth/password', views.password_change_view),
     path('auth/logout', views.logout_view),
+    path('auth/telegram/config', views_telegram.telegram_config_view),
+    path('auth/telegram/start', views_telegram.telegram_auth_start_view),
+    path('auth/telegram/status/<str:code>', views_telegram.telegram_auth_status_view),
+    path('auth/telegram/widget', views_telegram.telegram_widget_auth_view),
+    path('auth/telegram/unlink', views_telegram.telegram_unlink_view),
+    path('telegram/webhook/<str:secret>', views_telegram.telegram_webhook_view),
     path('user/wishlist', views.user_wishlist_view),
     path('user/cart', views.user_cart_view),
     path('user/state', views.user_state_view),

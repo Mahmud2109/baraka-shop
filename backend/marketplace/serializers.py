@@ -35,6 +35,8 @@ def serialize_user(user):
         'recent': profile.recent or [],
         'compare': profile.compare or [],
         'city': profile.city,
+        'telegramConnected': bool(profile.telegram_id and profile.telegram_chat_id),
+        'telegramUsername': profile.telegram_username,
     }
 
 

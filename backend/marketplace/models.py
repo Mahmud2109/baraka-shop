@@ -20,9 +20,28 @@ class UserProfile(models.Model):
     recent = models.JSONField(default=list, blank=True)
     compare = models.JSONField(default=list, blank=True)
     notifications = models.JSONField(default=list, blank=True)
+    telegram_id = models.BigIntegerField(null=True, blank=True, unique=True)
+    telegram_chat_id = models.BigIntegerField(null=True, blank=True)
+    telegram_username = models.CharField(max_length=80, blank=True, default='')
 
     def __str__(self):
         return f"{self.user.username} ({self.role})"
+
+
+class TelegramAuthSession(models.Model):
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('verified', 'Verified'),
+        ('consumed', 'Consumed'),
+    ]
+
+    code = models.CharField(max_length=48, primary_key=True)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True, related_name='tg_auth_sessions')
+    link_user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True, related_name='tg_link_sessions')
+    token_key = models.CharField(max_length=64, blank=True, default='')
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
 
 
 class Seller(models.Model):

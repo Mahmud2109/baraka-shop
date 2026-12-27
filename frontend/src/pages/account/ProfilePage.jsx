@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Avatar,
   Box,
   Button,
   Chip,
+  CircularProgress,
   Container,
   Divider,
   Grid,
@@ -19,6 +20,7 @@ import {
 import QrCode2Icon from '@mui/icons-material/QrCode2';
 import CardGiftcardOutlinedIcon from '@mui/icons-material/CardGiftcardOutlined';
 import LogoutIcon from '@mui/icons-material/Logout';
+import TelegramIcon from '@mui/icons-material/Telegram';
 import { useStore } from '../../context/StoreContext';
 import { apiRequest } from '../../api/client';
 import { ORDER_STATUS_META, PAYMENT_METHOD_LABELS, fmtDate, fmtPrice } from '../../i18n/translations';
@@ -51,6 +53,58 @@ export function ProfilePage() {
     birthdate: user?.birthdate || '',
   });
   const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '' });
+  const [tgLinkPending, setTgLinkPending] = useState(null);
+  const [tgBusy, setTgBusy] = useState(false);
+  const tgPollRef = useRef(null);
+
+  useEffect(() => () => {
+    if (tgPollRef.current) clearInterval(tgPollRef.current);
+  }, []);
+
+  const handleLinkTelegram = async () => {
+    setTgBusy(true);
+    try {
+      const res = await apiRequest('/api/auth/telegram/start', {
+        method: 'POST',
+        body: JSON.stringify({ mode: 'link' }),
+      });
+      setTgLinkPending({ code: res.code, deepLink: res.deepLink });
+      window.open(res.deepLink, '_blank', 'noopener,noreferrer');
+      tgPollRef.current = setInterval(async () => {
+        try {
+          const st = await apiRequest(`/api/auth/telegram/status/${encodeURIComponent(res.code)}`);
+          if (st.status === 'verified' && st.user) {
+            clearInterval(tgPollRef.current);
+            tgPollRef.current = null;
+            setTgLinkPending(null);
+            setTgBusy(false);
+            setUser(st.user);
+            showToast('Telegram ulandi! Endi bildirishnomalar botdan keladi.');
+          } else if (st.status === 'expired' || st.status === 'not_found') {
+            clearInterval(tgPollRef.current);
+            tgPollRef.current = null;
+            setTgLinkPending(null);
+            setTgBusy(false);
+          }
+        } catch {
+          // ignore transient poll error
+        }
+      }, 2000);
+    } catch (err) {
+      setTgBusy(false);
+      showToast(err.message, 'error');
+    }
+  };
+
+  const handleUnlinkTelegram = async () => {
+    try {
+      const res = await apiRequest('/api/auth/telegram/unlink', { method: 'POST' });
+      setUser(res.user);
+      showToast('Telegram uzildi', 'info');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
 
   // Keep form synchronized when user loads asynchronously
   useEffect(() => {
@@ -217,6 +271,53 @@ export function ProfilePage() {
                 Сохранить изменения
               </Button>
             </Stack>
+
+            <Paper elevation={0} sx={{ mt: 3, p: 2.25, borderRadius: '14px', bgcolor: 'action.hover' }}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ sm: 'center' }} justifyContent="space-between" spacing={1.5}>
+                <Stack direction="row" spacing={1.25} alignItems="center">
+                  <TelegramIcon sx={{ color: '#229ED9', fontSize: 28 }} />
+                  <Box>
+                    <Typography variant="subtitle2" fontWeight={700}>
+                      Telegram уведомления
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {user.telegramConnected
+                        ? `Подключён${user.telegramUsername ? ` @${user.telegramUsername}` : ''} — статусы и коды ПВЗ приходят в бот`
+                        : 'Получайте уведомления о заказах и коде ПВЗ прямо в Telegram'}
+                    </Typography>
+                  </Box>
+                </Stack>
+
+                {user.telegramConnected ? (
+                  <Button size="small" color="error" variant="outlined" onClick={handleUnlinkTelegram} sx={{ borderRadius: '8px', flexShrink: 0 }}>
+                    Отключить
+                  </Button>
+                ) : tgLinkPending ? (
+                  <Button
+                    size="small"
+                    variant="contained"
+                    href={tgLinkPending.deepLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    startIcon={<CircularProgress size={14} color="inherit" />}
+                    sx={{ bgcolor: '#229ED9', '&:hover': { bgcolor: '#1B8AC0' }, borderRadius: '8px', flexShrink: 0 }}
+                  >
+                    Нажать Start
+                  </Button>
+                ) : (
+                  <Button
+                    size="small"
+                    variant="contained"
+                    disabled={tgBusy}
+                    startIcon={<TelegramIcon fontSize="small" />}
+                    onClick={handleLinkTelegram}
+                    sx={{ bgcolor: '#229ED9', '&:hover': { bgcolor: '#1B8AC0' }, borderRadius: '8px', flexShrink: 0 }}
+                  >
+                    Подключить
+                  </Button>
+                )}
+              </Stack>
+            </Paper>
           </Box>
         )}
 

@@ -262,3 +262,81 @@ class ZilqaAPITests(APITestCase):
         alert_res = self.client.post('/api/products/p_test/alert', {'kind': 'price', 'contact': 'buyer@zilqa.uz'}, format='json')
         self.assertEqual(alert_res.status_code, 200)
         self.assertTrue(alert_res.data['ok'])
+
+    def test_telegram_deep_link_login_and_widget_hmac(self):
+        import hashlib, hmac, time
+        env = {
+            'TELEGRAM_BOT_TOKEN': '123456:TEST_TOKEN_ABC',
+            'TELEGRAM_BOT_USERNAME': 'BirklikTestBot',
+            'TELEGRAM_WEBHOOK_SECRET': 'sec_test_999',
+        }
+        with override_settings():
+            import os
+            old = {k: os.environ.get(k) for k in env}
+            os.environ.update(env)
+            try:
+                cfg = self.client.get('/api/auth/telegram/config')
+                self.assertEqual(cfg.status_code, 200)
+                self.assertTrue(cfg.data['enabled'])
+                self.assertEqual(cfg.data['botUsername'], 'BirklikTestBot')
+
+                start = self.client.post('/api/auth/telegram/start', {'mode': 'login'}, format='json')
+                self.assertEqual(start.status_code, 200)
+                code = start.data['code']
+                self.assertIn(f'start=login_{code}', start.data['deepLink'])
+
+                # Reject wrong webhook secret
+                bad_wh = self.client.post('/api/telegram/webhook/wrong', {'message': {}}, format='json')
+                self.assertEqual(bad_wh.status_code, 403)
+
+                # Valid webhook login
+                wh = self.client.post(
+                    '/api/telegram/webhook/sec_test_999',
+                    {
+                        'message': {
+                            'chat': {'id': 777001},
+                            'from': {'id': 777001, 'first_name': 'Sardor', 'username': 'sardor_tg'},
+                            'text': f'/start login_{code}',
+                        }
+                    },
+                    format='json',
+                    HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN='sec_test_999',
+                )
+                self.assertEqual(wh.status_code, 200)
+
+                st = self.client.get(f'/api/auth/telegram/status/{code}')
+                self.assertEqual(st.status_code, 200)
+                self.assertEqual(st.data['status'], 'verified')
+                self.assertTrue(st.data['token'])
+                self.assertTrue(st.data['user']['telegramConnected'])
+                self.assertEqual(st.data['user']['telegramUsername'], 'sardor_tg')
+
+                # One-time token consumed (cannot replay)
+                st2 = self.client.get(f'/api/auth/telegram/status/{code}')
+                self.assertEqual(st2.data['status'], 'consumed')
+                self.assertNotIn('token', st2.data)
+
+                # Official widget HMAC-SHA256 verification
+                payload = {
+                    'id': '777002',
+                    'first_name': 'Malika',
+                    'username': 'malika_uz',
+                    'auth_date': str(int(time.time())),
+                }
+                dcs = '\n'.join(f'{k}={payload[k]}' for k in sorted(payload))
+                secret_key = hashlib.sha256(env['TELEGRAM_BOT_TOKEN'].encode()).digest()
+                payload['hash'] = hmac.new(secret_key, dcs.encode(), hashlib.sha256).hexdigest()
+
+                w_ok = self.client.post('/api/auth/telegram/widget', payload, format='json')
+                self.assertEqual(w_ok.status_code, 200)
+                self.assertEqual(w_ok.data['user']['name'], 'Malika')
+
+                bad_payload = dict(payload, hash='0' * 64)
+                w_bad = self.client.post('/api/auth/telegram/widget', bad_payload, format='json')
+                self.assertEqual(w_bad.status_code, 401)
+            finally:
+                for k, v in old.items():
+                    if v is None:
+                        os.environ.pop(k, None)
+                    else:
+                        os.environ[k] = v

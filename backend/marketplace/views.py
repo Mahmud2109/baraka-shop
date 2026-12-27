@@ -26,6 +26,7 @@ from rest_framework.response import Response
 
 from .models import Order, OrderItem, Product, PromoCode, Question, Review, Seller, UserProfile
 from .permissions import IsAdminRole
+from .services.telegram import notify_admin, notify_user
 from .serializers import (
     OrderSerializer,
     ProductSerializer,
@@ -111,22 +112,7 @@ def _reapply_uncancelled_order(order):
 
 
 def _notify_telegram(text):
-    token = os.environ.get('TELEGRAM_BOT_TOKEN', '').strip()
-    chat_id = os.environ.get('TELEGRAM_CHAT_ID', '').strip()
-    if not token or not chat_id:
-        return
-
-    def _send():
-        try:
-            url = f'https://api.telegram.org/bot{token}/sendMessage'
-            payload = json.dumps({'chat_id': chat_id, 'text': text}).encode('utf-8')
-            req = urllib.request.Request(url, data=payload, headers={'Content-Type': 'application/json'})
-            with urllib.request.urlopen(req, timeout=5):
-                pass
-        except Exception:
-            pass
-
-    threading.Thread(target=_send, daemon=True).start()
+    notify_admin(text)
 
 
 def _resolve_variant_price(product, variant_label):
@@ -726,12 +712,22 @@ def orders_view(request):
             for p, qty, var, unit_price in resolved
         ])
 
+    order_btn = {'inline_keyboard': [[{'text': '📦 Buyurtmalarim', 'url': 'https://birklik.uz/profile?tab=orders'}]]}
     _notify_telegram(
-        f'🛍 Новый заказ #{order.id}\n'
-        f'Покупатель: {request.user.first_name or request.user.username}\n'
-        f'Сумма: {order.total:,} сум\n'
-        f'Доставка: {order.city} — {order.pickup_point}\n'
-        f'Код ПВЗ: {order.pickup_code}'
+        f'🛍 <b>Yangi buyurtma #{order.id}</b>\n'
+        f'Xaridor: {request.user.first_name or request.user.username}\n'
+        f'Summa: <b>{order.total:,} so‘m</b>\n'
+        f'Yetkazish: {order.city} — {order.pickup_point}\n'
+        f'PVZ kodi: <code>{order.pickup_code}</code>'
+    )
+    notify_user(
+        request.user,
+        f'🛍 <b>Buyurtmangiz qabul qilindi!</b>\n'
+        f'Raqam: <b>#{order.id}</b>\n'
+        f'Summa: <b>{order.total:,} so‘m</b>\n'
+        f'Yetkazish: {order.city} — {order.pickup_point}\n'
+        f'Olish kodi: <code>{order.pickup_code}</code>',
+        reply_markup=order_btn,
     )
     return Response({'ok': True, 'order': OrderSerializer(order).data, 'bonus': profile.bonus}, status=201)
 
@@ -749,7 +745,11 @@ def order_pay_view(request, order_id):
         provider = 'payme'
     order.payment_status = 'paid'
     order.save(update_fields=['payment_status'])
-    _notify_telegram(f'✅ Заказ #{order.id} оплачен через {provider.upper()} (sandbox) — {order.total:,} сум')
+    _notify_telegram(f'✅ Buyurtma <b>#{order.id}</b> {provider.upper()} orqali to‘landi — {order.total:,} so‘m')
+    notify_user(
+        request.user,
+        f'✅ <b>To‘lov qabul qilindi!</b>\nBuyurtma <b>#{order.id}</b> ({provider.upper()}) — {order.total:,} so‘m',
+    )
     return Response({'ok': True, 'order': OrderSerializer(order).data, 'provider': provider})
 
 
@@ -800,7 +800,8 @@ def seller_order_status_view(request, order_id):
         return Response({'ok': False, 'error': 'Некорректный статус'}, status=400)
     order.status = st
     order.save(update_fields=['status'])
-    _notify_telegram(f'📦 Заказ #{order.id}: статус изменён на "{st}"')
+    _notify_telegram(f'📦 Buyurtma <b>#{order.id}</b>: holat → <b>{st}</b>')
+    notify_user(order.user, f'📦 Buyurtmangiz <b>#{order.id}</b> holati yangilandi: <b>{st}</b>\nPVZ kodi: <code>{order.pickup_code}</code>')
     return Response({'ok': True, 'order': OrderSerializer(order).data})
 
 
@@ -1028,7 +1029,8 @@ def admin_order_status_view(request, order_id):
                 _restore_cancelled_order(order)
             elif prev_status == 'cancelled' and st != 'cancelled':
                 _reapply_uncancelled_order(order)
-            _notify_telegram(f'📦 Заказ #{order.id}: статус изменён на "{st}" (админ)')
+            _notify_telegram(f'📦 Buyurtma <b>#{order.id}</b>: holat → <b>{st}</b> (admin)')
+            notify_user(order.user, f'📦 Buyurtmangiz <b>#{order.id}</b> holati yangilandi: <b>{st}</b>\nPVZ kodi: <code>{order.pickup_code}</code>')
     return Response({'ok': True, 'order': OrderSerializer(order).data})
 
 
