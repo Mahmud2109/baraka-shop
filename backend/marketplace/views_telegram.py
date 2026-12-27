@@ -10,7 +10,7 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from marketplace.models import Order, Product, PromoCode, TelegramAuthSession, UserProfile
+from marketplace.models import Order, Product, PromoCode, TelegramAuthSession, TelegramBotVisitor, UserProfile
 from marketplace.serializers import serialize_user
 from marketplace.throttles import AuthRateThrottle
 from marketplace.services.telegram import (
@@ -569,6 +569,82 @@ def telegram_unlink_view(request):
     return Response({'ok': True, 'user': serialize_user(request.user)})
 
 
+def _track_bot_visitor(sender, chat_id, action=''):
+    tg_id = (sender or {}).get('id')
+    if not tg_id or not chat_id:
+        return
+    try:
+        tg_id_int = int(tg_id)
+        chat_id_int = int(chat_id)
+    except (TypeError, ValueError):
+        return
+    first = str((sender or {}).get('first_name') or '').strip()[:100]
+    last = str((sender or {}).get('last_name') or '').strip()[:100]
+    uname = str((sender or {}).get('username') or '').strip().lstrip('@')[:100]
+    act = str(action or '').strip()[:120]
+    try:
+        visitor, created = TelegramBotVisitor.objects.get_or_create(
+            tg_id=tg_id_int,
+            defaults={
+                'chat_id': chat_id_int,
+                'first_name': first,
+                'last_name': last,
+                'username': uname,
+                'interactions': 1,
+                'last_action': act,
+            },
+        )
+        if not created:
+            TelegramBotVisitor.objects.filter(tg_id=tg_id_int).update(
+                chat_id=chat_id_int,
+                first_name=first or visitor.first_name,
+                last_name=last or visitor.last_name,
+                username=uname or visitor.username,
+                interactions=F('interactions') + 1,
+                last_action=act or visitor.last_action,
+                last_seen=timezone.now(),
+            )
+    except Exception:
+        pass
+
+
+def _send_admin_stats(chat_id, tg_id):
+    cfg = get_bot_config()
+    admin_id = str(cfg.get('admin_chat_id') or '').strip()
+    if not admin_id or (str(chat_id) != admin_id and str(tg_id) != admin_id):
+        send_telegram_message(chat_id, '⛔ Bu buyruq faqat administrator uchun.', reply_markup=_back_home_keyboard())
+        return
+
+    now = timezone.now()
+    since_24h = now - timedelta(hours=24)
+    total_visitors = TelegramBotVisitor.objects.count()
+    active_24h = TelegramBotVisitor.objects.filter(last_seen__gte=since_24h).count()
+    linked_users = UserProfile.objects.filter(telegram_id__isnull=False).count()
+    total_orders = Order.objects.count()
+    latest = list(TelegramBotVisitor.objects.all()[:10])
+
+    lines = [
+        '📊 <b>Birklik Bot Statistikasi</b>',
+        '━━━━━━━━━━━━━━━━',
+        f'👥 Bot foydalanuvchilari: <b>{total_visitors}</b>',
+        f'🟢 Oxirgi 24 soatda faol: <b>{active_24h}</b>',
+        f'🔐 Saytga ulangan: <b>{linked_users}</b>',
+        f'📦 Jami buyurtmalar: <b>{total_orders}</b>\n',
+        '<b>Oxirgi foydalanuvchilar:</b>',
+    ]
+    if not latest:
+        lines.append('• Hozircha yozuvlar yo‘q')
+    else:
+        for v in latest:
+            name = html_escape(f'{v.first_name} {v.last_name}'.strip() or f'ID {v.tg_id}')
+            handle = f'@{html_escape(v.username)}' if v.username else f'<code>{v.tg_id}</code>'
+            local_dt = (v.last_seen + timedelta(hours=5)).strftime('%d.%m %H:%M')
+            act = html_escape(v.last_action[:26]) if v.last_action else '—'
+            lines.append(f'• <b>{name}</b> ({handle}) — {v.interactions}× · {act} · <i>{local_dt}</i>')
+
+    send_telegram_message(chat_id, '\n'.join(lines), reply_markup=_back_home_keyboard())
+
+
 def _handle_callback_query(cq):
     cq_id = cq.get('id')
     data = str(cq.get('data') or '').strip()
@@ -586,6 +662,7 @@ def _handle_callback_query(cq):
     answer_callback_query(cq_id)
     if not chat_id or not tg_id:
         return
+    _track_bot_visitor(sender, chat_id, f'btn:{data}')
 
     if data == 'home':
         _send_welcome(chat_id, first_name=first_name, edit_message_id=message_id)
@@ -642,6 +719,8 @@ def telegram_webhook_view(request, secret):
 
     if not chat_id or not tg_id:
         return Response({'ok': True})
+
+    _track_bot_visitor(sender, chat_id, text[:80] if text else 'message')
 
     first_name = str(sender.get('first_name') or '')
     last_name = str(sender.get('last_name') or '')
@@ -723,6 +802,8 @@ def telegram_webhook_view(request, secret):
         _send_orders(chat_id, tg_id)
     elif cmd == '/profile':
         _send_profile(chat_id, tg_id)
+    elif cmd == '/stats':
+        _send_admin_stats(chat_id, tg_id)
     elif cmd in ('/app', '/apk', '/download'):
         _send_app(chat_id)
     elif cmd == '/help':

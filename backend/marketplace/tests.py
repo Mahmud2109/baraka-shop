@@ -421,6 +421,25 @@ class ZilqaAPITests(APITestCase):
                 }, format='json')
                 self.assertTrue(mock_msg.called)
                 self.assertIn('/deals', mock_msg.call_args[0][1])
+
+                # Visitor tracking + admin-only /stats
+                from .models import TelegramBotVisitor
+                self.assertTrue(TelegramBotVisitor.objects.filter(tg_id=9001).exists())
+                os.environ['TELEGRAM_CHAT_ID'] = '999999'
+
+                mock_msg.reset_mock()
+                self.client.post('/api/telegram/webhook/sec_rich_123', {
+                    'message': {'chat': {'id': 9001}, 'from': {'id': 9001, 'first_name': 'Aziz'}, 'text': '/stats'}
+                }, format='json')
+                self.assertIn('administrator', mock_msg.call_args[0][1])
+
+                mock_msg.reset_mock()
+                self.client.post('/api/telegram/webhook/sec_rich_123', {
+                    'message': {'chat': {'id': 999999}, 'from': {'id': 999999, 'first_name': 'Admin'}, 'text': '/stats'}
+                }, format='json')
+                self.assertIn('Birklik Bot Statistikasi', mock_msg.call_args[0][1])
+                self.assertIn('Aziz', mock_msg.call_args[0][1])
+                os.environ.pop('TELEGRAM_CHAT_ID', None)
         finally:
             for k, v in old.items():
                 if v is None:

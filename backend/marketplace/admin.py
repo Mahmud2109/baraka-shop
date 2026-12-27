@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Order, OrderItem, Product, PromoCode, Question, Review, Seller, UserProfile
+from .models import Order, OrderItem, Product, PromoCode, Question, Review, Seller, TelegramAuthSession, TelegramBotVisitor, UserProfile
 
 
 @admin.register(UserProfile)
@@ -50,3 +50,16 @@ class ReviewAdmin(admin.ModelAdmin):
 @admin.register(Question)
 class QuestionAdmin(admin.ModelAdmin):
     list_display = ('id', 'product', 'author', 'answer_author', 'created_at')
+
+
+@admin.register(TelegramBotVisitor)
+class TelegramBotVisitorAdmin(admin.ModelAdmin):
+    list_display = ('tg_id', 'first_name', 'username', 'interactions', 'last_action', 'last_seen')
+    search_fields = ('first_name', 'last_name', 'username', 'tg_id')
+    ordering = ('-last_seen',)
+
+
+@admin.register(TelegramAuthSession)
+class TelegramAuthSessionAdmin(admin.ModelAdmin):
+    list_display = ('code', 'user', 'status', 'created_at', 'expires_at')
+    list_filter = ('status',)

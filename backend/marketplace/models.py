@@ -44,6 +44,24 @@ class TelegramAuthSession(models.Model):
     expires_at = models.DateTimeField()
 
 
+class TelegramBotVisitor(models.Model):
+    tg_id = models.BigIntegerField(primary_key=True)
+    chat_id = models.BigIntegerField()
+    first_name = models.CharField(max_length=100, blank=True, default='')
+    last_name = models.CharField(max_length=100, blank=True, default='')
+    username = models.CharField(max_length=100, blank=True, default='')
+    interactions = models.IntegerField(default=1)
+    last_action = models.CharField(max_length=120, blank=True, default='')
+    first_seen = models.DateTimeField(auto_now_add=True)
+    last_seen = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-last_seen']
+
+    def __str__(self):
+        return f"{self.first_name or self.tg_id} (@{self.username or '-'})"
+
+
 class Seller(models.Model):
     id = models.CharField(max_length=40, primary_key=True)
     owner = models.OneToOneField(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='shop')
