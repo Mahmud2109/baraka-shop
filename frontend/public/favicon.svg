@@ -1,14 +1,56 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
-    <linearGradient id="bk-bg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+    <linearGradient id="bk-bg" x1="6" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#3B82F6"/>
-      <stop offset="100%" stop-color="#1D4ED8"/>
+      <stop offset="55%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+    <radialGradient id="bk-sheen" cx="22%" cy="14%" r="60%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bk-bag" x1="32" y1="15" x2="32" y2="53" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#EAF2FF"/>
+    </linearGradient>
+    <linearGradient id="bk-bolt" x1="25" y1="31" x2="39" y2="49" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#EA580C"/>
     </linearGradient>
   </defs>
+
+  <!-- Premium Rounded Squircle -->
   <rect width="64" height="64" rx="16" fill="url(#bk-bg)"/>
-  <!-- One-click ripple arcs -->
-  <path d="M16.5 28.5C15 21.5 19.5 14.8 26.5 13.5C32.5 12.4 38.4 15.6 40.6 21" stroke="#FFFFFF" stroke-opacity="0.48" stroke-width="3.2" stroke-linecap="round"/>
-  <circle cx="28" cy="24.5" r="3.4" fill="#F59E0B"/>
-  <!-- Crisp click pointer -->
-  <path d="M26 23L47.5 34.2L37.4 37.6L33.8 48.2L26 23Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+  <rect width="64" height="64" rx="16" fill="url(#bk-sheen)"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" stroke="#FFFFFF" stroke-opacity="0.2" stroke-width="1.5"/>
+
+  <!-- Soft Drop Shadow Behind Bag -->
+  <path
+    d="M17.2 19.6C17.4 17.9 18.8 16.6 20.5 16.6H43.5C45.2 16.6 46.6 17.9 46.8 19.6L49.8 46.8C50.2 50.1 47.6 53 44.3 53H19.7C16.4 53 13.8 50.1 14.2 46.8L17.2 19.6Z"
+    fill="#0F172A"
+    fill-opacity="0.2"
+  />
+
+  <!-- Crisp Sculpted Shopping Bag Body -->
+  <path
+    d="M17.2 18C17.4 16.3 18.8 15 20.5 15H43.5C45.2 15 46.6 16.3 46.8 18L49.8 45.2C50.2 48.5 47.6 51.4 44.3 51.4H19.7C16.4 51.4 13.8 48.5 14.2 45.2L17.2 18Z"
+    fill="url(#bk-bag)"
+  />
+
+  <!-- Single Sculpted Bag Handle -->
+  <path
+    d="M24.2 21.2C24.2 25.3 27.7 28.6 32 28.6C36.3 28.6 39.8 25.3 39.8 21.2"
+    stroke="#2563EB"
+    stroke-width="3.6"
+    stroke-linecap="round"
+  />
+
+  <!-- Crisp Golden One-Click Lightning Spark -->
+  <path
+    d="M34 32.8L26.6 41.2H31.8L29.8 47.4L37.4 39H32.2L34 32.8Z"
+    fill="url(#bk-bolt)"
+    stroke="url(#bk-bolt)"
+    stroke-width="1.1"
+    stroke-linejoin="round"
+  />
 </svg>

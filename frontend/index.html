@@ -15,13 +15,20 @@
     <meta property="og:title" content="Birklik — Маркетплейс Узбекистана" />
     <meta property="og:description" content="Быстрая доставка в ПВЗ за 1 день, 100% оригинал, рассрочка 0% и возврат 10 дней. Покупайте в один клик на Birklik." />
     <meta property="og:url" content="https://birklik.uz/" />
+    <meta property="og:image" content="https://birklik.uz/icon-512.png" />
     <meta property="og:locale" content="ru_RU" />
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="Birklik — Маркетплейс Узбекистана" />
     <meta name="twitter:description" content="Электроника, одежда, красота и дом с доставкой за 1 день и рассрочкой 0%." />
+    <meta name="twitter:image" content="https://birklik.uz/icon-512.png" />
 
+    <!-- Favicons for Google Search (48px multiples + ICO) and all browsers/devices -->
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="ard" href="/.well-known/ard.json" type="application/json" />
     <title>Birklik — Маркетплейс Узбекистана</title>
@@ -93,14 +100,24 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebSite",
-        "name": "Birklik",
-        "url": "https://birklik.uz/",
-        "potentialAction": {
-          "@type": "SearchAction",
-          "target": "https://birklik.uz/catalog?q={search_term_string}",
-          "query-input": "required name=search_term_string"
-        }
+        "@graph": [
+          {
+            "@type": "Organization",
+            "name": "Birklik",
+            "url": "https://birklik.uz/",
+            "logo": "https://birklik.uz/icon-512.png"
+          },
+          {
+            "@type": "WebSite",
+            "name": "Birklik",
+            "url": "https://birklik.uz/",
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": "https://birklik.uz/catalog?q={search_term_string}",
+              "query-input": "required name=search_term_string"
+            }
+          }
+        ]
       }
     </script>
   </head>
