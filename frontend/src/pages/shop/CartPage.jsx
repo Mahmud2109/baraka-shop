@@ -32,13 +32,13 @@ import CreditCardOutlinedIcon from '@mui/icons-material/CreditCardOutlined';
 import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
 import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined';
 import MapOutlinedIcon from '@mui/icons-material/MapOutlined';
-import { useStore } from '../context/StoreContext';
-import { CITIES_PVZ, fmtPrice } from '../i18n/translations';
-import { apiRequest } from '../api/client';
-import ProductCard from '../components/ProductCard';
+import { useStore } from '../../context/StoreContext';
+import { CITIES_PVZ, fmtPrice } from '../../i18n/translations';
+import { apiRequest } from '../../api/client';
+import ProductCard from '../../components/catalog/ProductCard';
 
-const PvzMapModal = lazy(() => import('../components/PvzMapModal'));
-const PaymentModal = lazy(() => import('../components/PaymentModal'));
+const PvzMapModal = lazy(() => import('../../components/modals/PvzMapModal'));
+const PaymentModal = lazy(() => import('../../components/modals/PaymentModal'));
 
 export function CartPage() {
   const navigate = useNavigate();

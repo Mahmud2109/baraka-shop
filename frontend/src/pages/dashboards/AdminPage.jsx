@@ -19,9 +19,9 @@ import {
   Typography,
 } from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import { useStore } from '../context/StoreContext';
-import { apiRequest } from '../api/client';
-import { fmtDate, fmtPrice } from '../i18n/translations';
+import { useStore } from '../../context/StoreContext';
+import { apiRequest } from '../../api/client';
+import { fmtDate, fmtPrice } from '../../i18n/translations';
 
 export function AdminPage() {
   const { user, setAuthOpen, loadBootstrap, showToast } = useStore();

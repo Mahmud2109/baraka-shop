@@ -14,7 +14,7 @@ import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import AccessTimeOutlinedIcon from '@mui/icons-material/AccessTimeOutlined';
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
-import { CITIES_PVZ } from '../i18n/translations';
+import { CITIES_PVZ } from '../../i18n/translations';
 
 const PVZ_COORDS = {
   'Ташкент — Юнусабад (ул. А. Темура, 108)': [41.3645, 69.2869],

@@ -2,9 +2,9 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Button, Container, Grid, Paper, Stack, Typography } from '@mui/material';
 import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded';
-import { useStore } from '../context/StoreContext';
-import ProductCard from '../components/ProductCard';
-import { ScrollReveal } from '../components/ScrollReveal';
+import { useStore } from '../../context/StoreContext';
+import ProductCard from '../../components/catalog/ProductCard';
+import { ScrollReveal } from '../../components/feedback/ScrollReveal';
 
 export function WishlistPage() {
   const navigate = useNavigate();

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@mui/material';
 import InstallMobileRoundedIcon from '@mui/icons-material/InstallMobileRounded';
-import { useStore } from '../context/StoreContext';
+import { useStore } from '../../context/StoreContext';
 
 export function PwaInstallButton() {
   const { lang } = useStore();

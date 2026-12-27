@@ -13,8 +13,8 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
-import { useStore } from '../context/StoreContext';
-import { fmtPrice } from '../i18n/translations';
+import { useStore } from '../../context/StoreContext';
+import { fmtPrice } from '../../i18n/translations';
 
 export function ComparePage() {
   const navigate = useNavigate();

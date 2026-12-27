@@ -13,10 +13,10 @@ import {
   Typography,
 } from '@mui/material';
 import StorefrontIcon from '@mui/icons-material/Storefront';
-import { useStore } from '../context/StoreContext';
-import { apiRequest } from '../api/client';
-import ProductCard from '../components/ProductCard';
-import { ScrollReveal } from '../components/ScrollReveal';
+import { useStore } from '../../context/StoreContext';
+import { apiRequest } from '../../api/client';
+import ProductCard from '../../components/catalog/ProductCard';
+import { ScrollReveal } from '../../components/feedback/ScrollReveal';
 
 export function SellerPage() {
   const { id } = useParams();

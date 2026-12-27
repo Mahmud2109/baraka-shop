@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Box } from '@mui/material';
-import { useStore } from '../context/StoreContext';
+import { useStore } from '../../context/StoreContext';
 
 export function TopLoader() {
   const { pathname, search } = useLocation();

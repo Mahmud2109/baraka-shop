@@ -1,7 +1,7 @@
 import { Box, Dialog, DialogContent, DialogTitle, IconButton, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
-import { useStore } from '../context/StoreContext';
-import { fmtPrice } from '../i18n/translations';
+import { useStore } from '../../context/StoreContext';
+import { fmtPrice } from '../../i18n/translations';
 
 export default function PvzQrModal() {
   const { qrOrder, setQrOrder } = useStore();

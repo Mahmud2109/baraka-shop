@@ -16,10 +16,10 @@ import {
   Typography,
 } from '@mui/material';
 import QrCode2Icon from '@mui/icons-material/QrCode2';
-import { useStore } from '../context/StoreContext';
-import { apiRequest } from '../api/client';
-import { ORDER_STATUS_META, PAYMENT_METHOD_LABELS, fmtDate, fmtPrice } from '../i18n/translations';
-import ProductCard from '../components/ProductCard';
+import { useStore } from '../../context/StoreContext';
+import { apiRequest } from '../../api/client';
+import { ORDER_STATUS_META, PAYMENT_METHOD_LABELS, fmtDate, fmtPrice } from '../../i18n/translations';
+import ProductCard from '../../components/catalog/ProductCard';
 
 export function ProfilePage() {
   const {

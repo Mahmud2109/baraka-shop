@@ -6,7 +6,7 @@ import GridViewIcon from '@mui/icons-material/GridView';
 import ShoppingBagOutlinedIcon from '@mui/icons-material/ShoppingBagOutlined';
 import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
-import { useStore } from '../context/StoreContext';
+import { useStore } from '../../context/StoreContext';
 
 export function BottomNav() {
   const location = useLocation();

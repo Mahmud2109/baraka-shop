@@ -3,26 +3,26 @@ import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-ro
 import { Alert, Box, Button, CircularProgress, Container, CssBaseline, Snackbar, ThemeProvider, Typography } from '@mui/material';
 import { StoreProvider, useStore } from './context/StoreContext';
 import { buildZilqaTheme } from './theme/theme';
-import { Header } from './components/Header';
-import { Footer } from './components/Footer';
-import { BottomNav } from './components/BottomNav';
-import { SplashScreen } from './components/SplashScreen';
-import { TopLoader } from './components/TopLoader';
-import { HomePage } from './pages/HomePage';
+import { Header } from './components/layout/Header';
+import { Footer } from './components/layout/Footer';
+import { BottomNav } from './components/layout/BottomNav';
+import { SplashScreen } from './components/feedback/SplashScreen';
+import { TopLoader } from './components/feedback/TopLoader';
+import { HomePage } from './pages/shop/HomePage';
 
-const AuthModal = lazy(() => import('./components/AuthModal'));
-const CityModal = lazy(() => import('./components/CityModal'));
-const PvzQrModal = lazy(() => import('./components/PvzQrModal'));
+const AuthModal = lazy(() => import('./components/modals/AuthModal'));
+const CityModal = lazy(() => import('./components/modals/CityModal'));
+const PvzQrModal = lazy(() => import('./components/modals/PvzQrModal'));
 
-const CatalogPage = lazy(() => import('./pages/CatalogPage').then((m) => ({ default: m.CatalogPage })));
-const ProductPage = lazy(() => import('./pages/ProductPage').then((m) => ({ default: m.ProductPage })));
-const CartPage = lazy(() => import('./pages/CartPage').then((m) => ({ default: m.CartPage })));
-const ProfilePage = lazy(() => import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
-const SellerPage = lazy(() => import('./pages/SellerPage').then((m) => ({ default: m.SellerPage })));
-const SellerDashPage = lazy(() => import('./pages/SellerDashPage').then((m) => ({ default: m.SellerDashPage })));
-const WishlistPage = lazy(() => import('./pages/WishlistPage').then((m) => ({ default: m.WishlistPage })));
-const ComparePage = lazy(() => import('./pages/ComparePage').then((m) => ({ default: m.ComparePage })));
-const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
+const CatalogPage = lazy(() => import('./pages/shop/CatalogPage').then((m) => ({ default: m.CatalogPage })));
+const ProductPage = lazy(() => import('./pages/shop/ProductPage').then((m) => ({ default: m.ProductPage })));
+const CartPage = lazy(() => import('./pages/shop/CartPage').then((m) => ({ default: m.CartPage })));
+const ProfilePage = lazy(() => import('./pages/account/ProfilePage').then((m) => ({ default: m.ProfilePage })));
+const SellerPage = lazy(() => import('./pages/shop/SellerPage').then((m) => ({ default: m.SellerPage })));
+const SellerDashPage = lazy(() => import('./pages/dashboards/SellerDashPage').then((m) => ({ default: m.SellerDashPage })));
+const WishlistPage = lazy(() => import('./pages/shop/WishlistPage').then((m) => ({ default: m.WishlistPage })));
+const ComparePage = lazy(() => import('./pages/shop/ComparePage').then((m) => ({ default: m.ComparePage })));
+const AdminPage = lazy(() => import('./pages/dashboards/AdminPage').then((m) => ({ default: m.AdminPage })));
 
 function RouteFallback() {
   return (

@@ -4,7 +4,7 @@ import PhoneOutlinedIcon from '@mui/icons-material/PhoneOutlined';
 import EmailOutlinedIcon from '@mui/icons-material/EmailOutlined';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import ZilqaLogo from './Logo';
-import { useStore } from '../context/StoreContext';
+import { useStore } from '../../context/StoreContext';
 
 export function Footer() {
   const { t, lang } = useStore();

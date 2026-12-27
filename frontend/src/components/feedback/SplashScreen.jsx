@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Box, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
-import ZilqaLogo from './Logo';
+import ZilqaLogo from '../layout/Logo';
 
 export function SplashScreen({ ready }) {
   const theme = useTheme();

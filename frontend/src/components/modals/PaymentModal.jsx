@@ -13,8 +13,8 @@ import {
 } from '@mui/material';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import ShieldOutlinedIcon from '@mui/icons-material/ShieldOutlined';
-import { apiRequest } from '../api/client';
-import { fmtPrice } from '../i18n/translations';
+import { apiRequest } from '../../api/client';
+import { fmtPrice } from '../../i18n/translations';
 
 const PROVIDERS = [
   { id: 'payme', name: 'Payme', color: '#00CCCC' },

@@ -19,11 +19,11 @@ import {
 } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import RestartAltRoundedIcon from '@mui/icons-material/RestartAltRounded';
-import { useStore } from '../context/StoreContext';
-import { CATEGORIES } from '../i18n/translations';
-import ProductCard from '../components/ProductCard';
-import { ProductCardSkeleton } from '../components/ProductCardSkeleton';
-import { ScrollReveal } from '../components/ScrollReveal';
+import { useStore } from '../../context/StoreContext';
+import { CATEGORIES } from '../../i18n/translations';
+import ProductCard from '../../components/catalog/ProductCard';
+import { ProductCardSkeleton } from '../../components/catalog/ProductCardSkeleton';
+import { ScrollReveal } from '../../components/feedback/ScrollReveal';
 
 export function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();

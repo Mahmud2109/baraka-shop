@@ -17,9 +17,9 @@ import {
 import DownloadIcon from '@mui/icons-material/Download';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
-import { useStore } from '../context/StoreContext';
-import { apiRequest } from '../api/client';
-import { CATEGORIES, ORDER_STATUS_META, fmtDate, fmtPrice } from '../i18n/translations';
+import { useStore } from '../../context/StoreContext';
+import { apiRequest } from '../../api/client';
+import { CATEGORIES, ORDER_STATUS_META, fmtDate, fmtPrice } from '../../i18n/translations';
 
 const EMPTY_FORM = {
   name: '',

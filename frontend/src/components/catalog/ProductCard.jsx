@@ -10,10 +10,10 @@ import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import StarRoundedIcon from '@mui/icons-material/StarRounded';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
-import { useStore } from '../context/StoreContext';
-import { fmtPrice, optimizeImgUrl } from '../i18n/translations';
+import { useStore } from '../../context/StoreContext';
+import { fmtPrice, optimizeImgUrl } from '../../i18n/translations';
 
-const QuickViewModal = lazy(() => import('./QuickViewModal'));
+const QuickViewModal = lazy(() => import('../modals/QuickViewModal'));
 
 export default function ProductCard({ product }) {
   const navigate = useNavigate();

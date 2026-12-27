@@ -38,11 +38,11 @@ import StarRoundedIcon from '@mui/icons-material/StarRounded';
 import NotificationsActiveOutlinedIcon from '@mui/icons-material/NotificationsActiveOutlined';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
-import { useStore } from '../context/StoreContext';
-import { fmtPrice } from '../i18n/translations';
-import { apiRequest } from '../api/client';
-import ProductCard from '../components/ProductCard';
-import { ScrollReveal } from '../components/ScrollReveal';
+import { useStore } from '../../context/StoreContext';
+import { fmtPrice } from '../../i18n/translations';
+import { apiRequest } from '../../api/client';
+import ProductCard from '../../components/catalog/ProductCard';
+import { ScrollReveal } from '../../components/feedback/ScrollReveal';
 
 export function ProductPage() {
   const { id } = useParams();

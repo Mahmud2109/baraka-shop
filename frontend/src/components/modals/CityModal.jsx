@@ -1,7 +1,7 @@
 import { Button, Dialog, DialogContent, DialogTitle, Grid, IconButton, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
-import { CITIES_PVZ } from '../i18n/translations';
-import { useStore } from '../context/StoreContext';
+import { CITIES_PVZ } from '../../i18n/translations';
+import { useStore } from '../../context/StoreContext';
 
 export default function CityModal() {
   const { cityOpen, setCityOpen, city, setCity } = useStore();

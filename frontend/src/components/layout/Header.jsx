@@ -41,10 +41,10 @@ import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined';
 import LogoutIcon from '@mui/icons-material/Logout';
 import CloseIcon from '@mui/icons-material/Close';
-import { useStore } from '../context/StoreContext';
-import { CATEGORIES, fmtPrice } from '../i18n/translations';
-import { THEME_ACCENTS } from '../theme/theme';
-import { getClickOrigin } from '../theme/themeTransition';
+import { useStore } from '../../context/StoreContext';
+import { CATEGORIES, fmtPrice } from '../../i18n/translations';
+import { THEME_ACCENTS } from '../../theme/theme';
+import { getClickOrigin } from '../../theme/themeTransition';
 import { PwaInstallButton } from './PwaInstallButton';
 import ZilqaLogo from './Logo';
 

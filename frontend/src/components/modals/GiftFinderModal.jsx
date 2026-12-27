@@ -16,8 +16,8 @@ import {
 import AutoAwesomeRoundedIcon from '@mui/icons-material/AutoAwesomeRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import AddShoppingCartOutlinedIcon from '@mui/icons-material/AddShoppingCartOutlined';
-import { useStore } from '../context/StoreContext';
-import { CATEGORIES, fmtPrice, optimizeImgUrl } from '../i18n/translations';
+import { useStore } from '../../context/StoreContext';
+import { CATEGORIES, fmtPrice, optimizeImgUrl } from '../../i18n/translations';
 
 const BUDGETS = [
   { id: '500k', max: 500000, RU: 'До 500 000 сум', UZ: '500 000 so‘mgacha', EN: 'Up to 500k' },

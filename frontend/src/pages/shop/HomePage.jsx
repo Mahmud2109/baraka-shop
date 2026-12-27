@@ -19,14 +19,14 @@ import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
 import CreditScoreOutlinedIcon from '@mui/icons-material/CreditScoreOutlined';
 import AutorenewOutlinedIcon from '@mui/icons-material/AutorenewOutlined';
 import LocalOfferOutlinedIcon from '@mui/icons-material/LocalOfferOutlined';
-import { useStore } from '../context/StoreContext';
-import { CATEGORIES } from '../i18n/translations';
-import ProductCard from '../components/ProductCard';
-import { HeroSlider } from '../components/HeroSlider';
-import { ProductCardSkeleton } from '../components/ProductCardSkeleton';
-import { ScrollReveal } from '../components/ScrollReveal';
+import { useStore } from '../../context/StoreContext';
+import { CATEGORIES } from '../../i18n/translations';
+import ProductCard from '../../components/catalog/ProductCard';
+import { HeroSlider } from '../../components/catalog/HeroSlider';
+import { ProductCardSkeleton } from '../../components/catalog/ProductCardSkeleton';
+import { ScrollReveal } from '../../components/feedback/ScrollReveal';
 
-const GiftFinderModal = lazy(() => import('../components/GiftFinderModal'));
+const GiftFinderModal = lazy(() => import('../../components/modals/GiftFinderModal'));
 
 export function HomePage() {
   const navigate = useNavigate();

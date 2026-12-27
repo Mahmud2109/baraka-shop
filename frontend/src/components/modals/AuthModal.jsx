@@ -16,9 +16,9 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
-import { apiRequest } from '../api/client';
-import { useStore } from '../context/StoreContext';
-import ZilqaLogo from './Logo';
+import { apiRequest } from '../../api/client';
+import { useStore } from '../../context/StoreContext';
+import ZilqaLogo from '../layout/Logo';
 
 export default function AuthModal() {
   const { authOpen, setAuthOpen, setUser, loadBootstrap, showToast } = useStore();

@@ -15,8 +15,8 @@ import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import ShoppingBagOutlinedIcon from '@mui/icons-material/ShoppingBagOutlined';
 import StarRoundedIcon from '@mui/icons-material/StarRounded';
 import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
-import { useStore } from '../context/StoreContext';
-import { fmtPrice, optimizeImgUrl } from '../i18n/translations';
+import { useStore } from '../../context/StoreContext';
+import { fmtPrice, optimizeImgUrl } from '../../i18n/translations';
 
 export default function QuickViewModal({ product, onClose }) {
   const navigate = useNavigate();
